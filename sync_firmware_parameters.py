@@ -228,9 +228,9 @@ UI_OVERRIDES = {
     # The plate fitted, and how firm a touch its zones need
     # (the released plates only: 0-4, zipper 24 and the arcade wheel, 8 and 9, from firmware 99,
     # the drum pads, 13, from firmware 101, piano glide, 12, from firmware 114, the bent board,
-    # 5, from firmware 121, and the chord plates, the tesseract, torus and Celtic knot, 6, 7 and
-    # 14, from firmware 125; the numbers between belong to plates not out yet, and the joystick
-    # harp's entry, 11, is left out below until it is shown)
+    # 5, from firmware 121, the chord plates, the tesseract, torus and Celtic knot, 6, 7 and
+    # 14, from firmware 125, and the joystick harp, 11, from firmware 132; the numbers between
+    # belong to plates not out yet)
     243: select('harp_parameter', 'Plate', ["Stock strip, or any plate of twelve separate zones",
                                             "Keymaster", "Piano plate", "Twin rows", "Framed strings",
                                             "Bent board: a harp of thirteen places, the bend rail, palm pad and thumb ribbon",
@@ -372,9 +372,14 @@ UI_OVERRIDES = {
           "flag_labels": ["Ribbon by pressure", "Catch with the thumb", "The harp strikes", "Second knob", "Rolls",
                           "Pull the plug", "Palm hold", "Chain order"]},
     # the joystick harp (harp plate 11, firmware 120): the stick's mode and orientation, its bend and
-    # vibrato, and the settings its four directions sweep and its three buttons hold
-    396: select('harp_parameter', 'Joystick', ["Settings: each direction pushes a setting of its own",
-                                               "Bend and vibrato: left and right bend, up adds vibrato"]),
+    # vibrato, and the settings its four directions sweep and its three buttons hold. Joystick mode is
+    # switches from firmware 132, a checkbox each as bent board options' are: the first the mode (off,
+    # each direction pushes a setting of its own), then the modifier's latch and freeze, the chord walk's
+    # colours, lean, latched step and walking bass, and the arcade wheel as the stick
+    396: {"section": "harp_parameter", "group": "Joystick", "ui_type": "degrees",
+          "flag_labels": ["Bend and vibrato", "Modifier latches A, B, click", "Modifier + click freezes",
+                          "Colours left and right", "Lean: sus4 up, sus2 down", "Colours a step a flick",
+                          "Walking bass up and down", "Arcade wheel as the stick"]},
     397: select('harp_parameter', 'Joystick', ["As drawn", "Axes swapped", "Left and right turned round",
                                                "Axes swapped, left and right turned round", "Up and down turned round",
                                                "Axes swapped, up and down turned round", "Both turned round",
@@ -422,7 +427,7 @@ for address in WAVEFORM_ADDRESSES:
 
 # The harp plates this page offers: those released. The firmware's tooltips describe every plate it
 # reads, so the others are taken out of them, and the sync stops before writing if any is still named.
-RELEASED_PLATES = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14}
+RELEASED_PLATES = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14}
 # A local branch can show plates not released yet; the live page shows none.
 SHOWN_HERE = set()
 SHOWN_PLATES = RELEASED_PLATES | SHOWN_HERE

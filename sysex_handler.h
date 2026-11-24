@@ -1196,6 +1196,66 @@ void apply_audio_parameter(int adress, int value) {
         case 395:
             chord_touch=value; if (!chord_touch) { chord_touch_gain=1; chord_touch_vscale=1; chord_touch_firmness=1; chord_touch_unwind=true; };
             break;
+        case 396:
+            joystick_set_mode(value);
+            break;
+        case 397:
+            joystick_orientation=value;
+            break;
+        case 398:
+            joystick_bend_range=value;
+            break;
+        case 399:
+            joystick_bend_voices=value;
+            break;
+        case 400:
+            joystick_vibrato_depth=value/100.0;
+            break;
+        case 401:
+            joystick_vibrato_rate=value/100.0;
+            break;
+        case 402:
+            joystick_set_target(0, constrain(value,0,parameter_size-1));
+            break;
+        case 403:
+            joystick_to[0]=value; joystick_reapply=true;
+            break;
+        case 404:
+            joystick_set_target(1, constrain(value,0,parameter_size-1));
+            break;
+        case 405:
+            joystick_to[1]=value; joystick_reapply=true;
+            break;
+        case 406:
+            joystick_set_target(2, constrain(value,0,parameter_size-1));
+            break;
+        case 407:
+            joystick_to[2]=value; joystick_reapply=true;
+            break;
+        case 408:
+            joystick_set_target(3, constrain(value,0,parameter_size-1));
+            break;
+        case 409:
+            joystick_to[3]=value; joystick_reapply=true;
+            break;
+        case 410:
+            joystick_set_button_target(0, constrain(value,0,parameter_size-1));
+            break;
+        case 411:
+            joystick_button_to[0]=value; joystick_reapply=true;
+            break;
+        case 412:
+            joystick_set_button_target(1, constrain(value,0,parameter_size-1));
+            break;
+        case 413:
+            joystick_button_to[1]=value; joystick_reapply=true;
+            break;
+        case 414:
+            joystick_set_button_target(2, constrain(value,0,parameter_size-1));
+            break;
+        case 415:
+            joystick_button_to[2]=value; joystick_reapply=true;
+            break;
         case 416:
             neighbour_guard=value;
             break;
