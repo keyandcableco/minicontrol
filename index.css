@@ -255,6 +255,15 @@
       dominant-baseline: central;
     }
     #map-svg .map-ctl:not(.assigned) .map-bent-word { opacity: 0.5; }
+    /* the joystick piano's stick and buttons: what each does, written by it */
+    #map-svg .map-joy-word {
+      fill: var(--text-primary);
+      font-size: 20px;
+      text-anchor: middle;
+      dominant-baseline: central;
+      pointer-events: none;
+    }
+    #map-svg .map-joy-word.unset { opacity: 0.5; }
     #map-svg .map-string-for {
       fill: var(--text-primary);
       font-size: 26px;
@@ -2373,6 +2382,7 @@
       #map-svg .map-labels,
       #map-svg #map-strings,
       #map-svg .map-bent-word,
+      #map-svg .map-joy-word,
       .map-hint {
         display: none;
       }

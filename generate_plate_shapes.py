@@ -15,6 +15,10 @@ its touch areas (the bend rail's five points, the palm pad, the thumb ribbon), e
 make_bentboard.py lays it out. Its sheet isn't drawn: its holes are where the real knobs are, about
 3 mm right of the drawing's.
 
+The joystick piano (harp plate 11) has six pads for its twelve places, so its places are drawn as
+the keys printed over them, from its silkscreen, with its stick and A and B where their parts' pads
+put them.
+
 Needs shapely (the plates' generator's venv has it). Run it again when a plate's gerbers change.
 """
 import ast
@@ -56,6 +60,13 @@ PLATES = {
 BENT = ('full face plate/bent board PCB/gerber/bent board PCB-F_Cu.gbr',
         'full face plate/bent board PCB/gerber/bent board PCB-Edge_Cuts.gbr',
         'full face plate/make_bentboard.py', {'size': 26})
+# the joystick piano (firmware 120 on): the joystick harp's copper with its strip printed as an octave of
+# keys, C at the bottom. Its number, front copper, outline and silkscreen; its stick's part, and A's and B's
+JOYSTICK = (11, 'joystick piano PCB/gerber/joystick piano PCB-F_Cu.gbr', 'joystick piano PCB/gerber/joystick piano PCB-Edge_Cuts.gbr',
+            'joystick piano PCB/gerber/joystick piano PCB-F_Silkscreen.gbr', {'size': 24}, 'JS1', ('SW1', 'SW2'))
+# its parts as its preview draws them (make_joystick.py), in mm across: the stick's square frame and its
+# cap's pad (the collar's cap, 16), a switch's square body and the minichord's printed keycap on it
+STICK_FRAME, STICK_CAP, SWITCH_BODY, KEYCAP = 13.2, 16.0, 12.0, 9.0
 # board millimetres to the drawing, fitted to the chord buttons
 SCALE, DX, DY = 8.4985, 489.41, -40.61
 SIMPLIFY = 0.1   # mm, a third of a pixel on a wide screen
@@ -93,11 +104,13 @@ def arc(centre, start, end, ccw):
 
 
 def read_gerber(path):
-    """What KiCad writes for a plate: flashed pads (round, or its FreePoly outlines), each with
-    the pad it belongs to, and drawn lines and arcs. Returns [(pad, polygon)], [[points]], in
-    the board's millimetres with y down as KiCad has it."""
+    """What KiCad writes for a plate: flashed pads (round, or its FreePoly outlines) and filled
+    regions (the silkscreen's filled shapes, each outline a shape of its own), each with the pad it
+    belongs to, and drawn lines and arcs. Returns [(pad, polygon)], [[points]], in the board's
+    millimetres with y down as KiCad has it."""
     macros, apertures, flashes, paths = {}, {}, [], []
     cur, aperture, mode, pad, line = (0.0, 0.0), None, 1, None, None
+    region = None   # a region's outlines so far, while one is being drawn
     for kind, body in statements(open(path).read()):
         if kind == 'ext':
             if body.startswith('AM'):
@@ -114,6 +127,13 @@ def read_gerber(path):
         if re.fullmatch(r'G0?[123]', body):
             mode = int(body[1:])
             continue
+        if body in ('G36', 'G37'):
+            if body == 'G37':
+                if line and len(line) > 2:
+                    region.append(line)
+                flashes += [(pad, affinity.scale(Polygon(r).buffer(0), 1, -1, origin=(0, 0))) for r in region]
+            region, line = [] if body == 'G36' else None, None
+            continue
         m = re.fullmatch(r'D(\d+)', body)
         if m and int(m.group(1)) >= 10:
             aperture = int(m.group(1))
@@ -128,7 +148,7 @@ def read_gerber(path):
         j = int(m.group(5)) / 1e6 if m.group(5) else 0.0
         op = int(m.group(6))
         if op != 1 and line and len(line) > 1:
-            paths.append(line)
+            (paths if region is None else region).append(line)
         if op == 2:
             line = [(x, y)]
         elif op == 1:
@@ -319,18 +339,64 @@ def replace(source, name, block):
     return updated
 
 
+def joystick(copper, edge, silk, extra, stick_ref, button_refs):
+    """The joystick piano: its outline; its twelve places, lowest first, each the key printed over it
+    (a white key as printed, a black one the same band of bare board, the white keys' width), named in
+    its middle, and which are black; its stick, where the four biggest of its part's pads (its frame's
+    mounting lugs) centre, and A and B, each its switch's pads' middle. Its bounds are the strip's width and the
+    plate's height: the harp mode is named up the strip, and the chord they're shown for under it."""
+    flashes, _ = read_gerber(os.path.join(ROOT, copper))
+    _, edges = read_gerber(os.path.join(ROOT, edge))
+    whites = sorted((p for _, p in read_gerber(os.path.join(ROOT, silk))[0]), key=lambda p: p.bounds[1])
+    assert len(whites) == 7, f'{silk}: {len(whites)} white keys'
+    outline = Polygon(max(rings(edges), key=lambda r: r.area).exterior.coords)
+    # the places: each a key and the gap to the next (the gap between E and F, the only white keys side by side)
+    gap = min(b.bounds[1] - a.bounds[3] for a, b in zip(whites, whites[1:]))
+    top, bottom = whites[0].bounds[1], whites[-1].bounds[3]
+    pitch = (bottom - top + gap) / 12
+    x0, x1 = min(p.bounds[0] for p in whites), max(p.bounds[2] for p in whites)
+    printed = {11 - round((p.bounds[1] - top) / pitch): p for p in whites}   # by place, the bottom 0
+    assert sorted(printed) == [0, 2, 4, 5, 7, 9, 11], f'{silk}: white keys at places {sorted(printed)}'
+    keys = [printed.get(k) or box(x0, top + (11 - k) * pitch, x1, top + (11 - k) * pitch + pitch - gap) for k in range(12)]
+    zones = [dict(zip('xy', to_map(*name_spot(k))), d=shape_d(k)) for k in keys]
+    pads = lambda ref: [p for name, p in flashes if name == ref]
+    frame = sorted(pads(stick_ref), key=lambda p: -p.area)[:4]
+    sx, sy = to_map(sum(p.centroid.x for p in frame) / 4, sum(p.centroid.y for p in frame) / 4)
+    middle = lambda ps: to_map((min(p.bounds[0] for p in ps) + max(p.bounds[2] for p in ps)) / 2,
+                               (min(p.bounds[1] for p in ps) + max(p.bounds[3] for p in ps)) / 2)
+    half = lambda mm: round(SCALE * mm / 2, 1)
+    _, y0, _, y1 = outline.bounds
+    return {**extra, 'black': [k for k in range(12) if k not in printed],
+            'bounds': [*to_map(x0, y0), *to_map(x1, y1)], 'lead': hover_lead(outline),
+            'stick': {'x': sx, 'y': sy, 'cap': half(STICK_CAP), 'frame': half(STICK_FRAME)},
+            'buttons': [dict(zip('xy', middle(pads(ref))), cap=half(KEYCAP), body=half(SWITCH_BODY)) for ref in button_refs],
+            'outline': shape_d(outline), 'zones': zones}
+
+
+def js(v):
+    """A value as controls.js writes it: numbers to a tenth, keys bare"""
+    if isinstance(v, dict):
+        return '{ ' + ', '.join(f'{k}: {js(x)}' for k, x in v.items()) + ' }'
+    if isinstance(v, list):
+        return '[' + ', '.join(js(x) for x in v) + ']'
+    return num(v) if isinstance(v, float) else json.dumps(v)
+
+
 def main():
+    plates = {key: plate(*files) for key, files in PLATES.items()}
+    plates[JOYSTICK[0]] = joystick(*JOYSTICK[1:])
     entries = []
-    for key, (copper, edge, extra) in PLATES.items():
-        p = plate(copper, edge, extra)
+    for key in sorted(plates):
+        p = plates[key]
         zones = ',\n'.join(f'   {{ x: {num(z["x"])}, y: {num(z["y"])}, d: {json.dumps(z["d"])} }}' for z in p['zones'])
-        head = ', '.join(f'{k}: {json.dumps(v)}' for k, v in p.items() if k not in ('outline', 'zones'))
-        entries.append(f' {key}: {{ {head},\n  outline: {json.dumps(p["outline"])},\n  zones: [\n{zones}\n  ] }}')
+        head = ', '.join(f'{k}: {json.dumps(v)}' for k, v in p.items() if k not in ('outline', 'zones', 'stick', 'buttons'))
+        parts = ''.join(f',\n  {k}: {js(p[k])}' for k in ('stick', 'buttons') if k in p)
+        entries.append(f' {key}: {{ {head},\n  outline: {json.dumps(p["outline"])}{parts},\n  zones: [\n{zones}\n  ] }}')
     block = 'const MAP_PLATES = {\n' + ',\n'.join(entries) + '\n};'
     bent = bent_block()
     updated = replace(replace(open(OUT).read(), 'MAP_PLATES', block), 'MAP_BENT', bent)
     open(OUT, 'w').write(updated)
-    print(f'{OUT}: MAP_PLATES, {len(block)} characters, plates {", ".join(map(str, PLATES))}; MAP_BENT, {len(bent)} characters')
+    print(f'{OUT}: MAP_PLATES, {len(block)} characters, plates {", ".join(map(str, sorted(plates)))}; MAP_BENT, {len(bent)} characters')
 
 
 if __name__ == '__main__':

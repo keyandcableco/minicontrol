@@ -23,8 +23,10 @@ const MAP_SHAPES = {
 };
 // The other harp plates, by harp plate (243), drawn in the stock strip's place where they sit:
 // each one's outline and its twelve zones, lowest string first, with the spot its string's name
-// goes, how big the names are, and where the hover label's lead meets it. From the plates'
-// gerbers, by generate_plate_shapes.py.
+// goes, how big the names are, and where the hover label's lead meets it. The joystick piano's
+// zones are the keys printed over its strip, and it has its stick (its cap's and frame's half
+// widths) and A and B (each its keycap's and switch's). From the plates' gerbers, by
+// generate_plate_shapes.py.
 const MAP_PLATES = {
  1: { size: 24, bounds: [1024.8, 57.1, 1296.8, 703.0], lead: [1289.9, 541.5],
   outline: "M1039.8,208 l -10.2 14.5 -3.6 10.6 -1.1 8.8 0.1 414.4 1.5 8.6 3.8 10.1 5.8 9.1 7.7 7.6 7.1 4.8 10 4.3 10.6 2 8.8 0 11 -2.2 8.3 -3.5 182.2 -145 7 -8.7 4.9 -9.9 3.1 -17.5 0 -407.9 -1.2 -10.7 -4.3 -12.2 -5.9 -9.1 -5.9 -6.3 -7 -5.1 -9.7 -4.7 -10.5 -2.5 -8.8 -0.3 -8.9 1.2 -10.6 3.7 z",
@@ -153,6 +155,24 @@ const MAP_PLATES = {
    { x: 1214.5, y: 299.2, d: "M1184.8,269.3 l 15 3.9 12.4 4.8 22.3 12.9 5.2 4.3 -4.1 5.5 0.1 1.7 14.2 14.2 -5.1 4.5 -14.6 -14.2 -2.5 0.2 -6.7 9.1 14.5 14.9 -4.8 4.4 -14.3 -13.5 -3 -0.7 -6.8 9.6 14.4 14.8 -4.7 4.2 -14.3 -13.3 -11.3 -6.8 3.1 -8.4 -0.6 -1.5 -20.4 -6.4 1.4 -6.4 20.1 5.1 4.6 -10.3 -1 -2.3 -19.9 -5.9 1.6 -6.3 20.1 5 4.4 -10.3 -1 -2.3 -19.6 -5.5 z" },
    { x: 1160.5, y: 284.9, d: "M1162.2,267 l 17.8 1.6 0.1 8.2 20.1 5.7 -2.5 6.2 -19.7 -5 -2.1 1.4 -0.9 11.6 13.1 3.1 6.9 3 -2.7 5.6 -20.7 -4.8 -2.4 11.8 1 1.4 19.2 5.1 -2.3 6.2 -18.7 -4.6 -13.2 -0.3 -1.5 -8.7 -1.3 -1.1 -20.4 4.9 -2.7 -5.4 6.8 -3.3 13.1 -3 -0.8 -11.5 -2.1 -1.5 -20.1 4.8 -1.9 -6.3 20 -5.7 -1.3 -11.2 -2.1 -1.4 -19.5 5 -2 -4.7 19.3 -5.2 z" },
    { x: 1106.6, y: 299.5, d: "M1115.5,275.6 l 4 7.1 20.4 -4.9 0.8 6.4 -19.6 5.5 -1 2.3 4.9 10.5 12.9 -3.9 7.5 -0.8 0.5 6.2 -20.4 6.2 4.2 11.7 20.4 -4.8 1.3 6.2 -18.7 5.7 -11.6 6.4 -5.6 -6.9 -1.7 -0.2 -15.6 14.5 -4.9 -4.4 14.4 -15.3 -8.2 -9.4 -15.3 14.5 -5.3 -3.5 14.3 -15.4 -6.6 -9.4 -2.5 -0.2 -14.4 14.1 -4.1 -3.1 11.1 -11.5 12.7 -10 12.3 -7.4 z" }
+  ] },
+ 11: { size: 24, black: [1, 3, 6, 8, 10], bounds: [1029.9, 57.1, 1103.9, 703.0], lead: [1296.5, 673.3],
+  outline: "M1296.8,669 l -2.5 12.7 -7 10.8 -10.5 7.5 -12.6 3 -208.3 -0.1 -8.4 -1.8 -8.9 -4.8 -7.1 -7.1 -4.2 -7.5 -2.5 -12.7 0 -579.3 2 -9.9 4.7 -8.9 6 -6.2 8.6 -5.1 12.7 -2.5 206.9 0.1 9.7 2.4 7.6 4.2 7.1 7.1 4.2 7.5 2.5 12.7 z",
+  stick: { x: 1197.3, y: 392.8, cap: 68, frame: 56.1 },
+  buttons: [{ x: 1092.8, y: 620.6, cap: 38.2, body: 51 }, { x: 1220.3, y: 620.6, cap: 38.2, body: 51 }],
+  zones: [
+   { x: 1066.9, y: 541.9, d: "M1103.9,561.1 l -74 0 0 -38.4 74 0 z" },
+   { x: 1066.9, y: 500.1, d: "M1103.9,480.9 l 0 38.4 -74 0 0 -38.4 z" },
+   { x: 1066.9, y: 458.3, d: "M1103.9,477.5 l -74 0 0 -38.4 74 0 z" },
+   { x: 1066.9, y: 416.5, d: "M1103.9,397.3 l 0 38.4 -74 0 0 -38.4 z" },
+   { x: 1066.9, y: 374.8, d: "M1103.9,393.9 l -74 0 0 -38.3 74 0 z" },
+   { x: 1066.9, y: 333, d: "M1103.9,352.2 l -74 0 0 -38.4 74 0 z" },
+   { x: 1066.9, y: 291.2, d: "M1103.9,272 l 0 38.4 -74 0 0 -38.4 z" },
+   { x: 1066.9, y: 249.4, d: "M1103.9,268.6 l -74 0 0 -38.4 74 0 z" },
+   { x: 1066.9, y: 207.6, d: "M1103.9,188.4 l 0 38.4 -74 0 0 -38.4 z" },
+   { x: 1066.9, y: 165.8, d: "M1103.9,185 l -74 0 0 -38.4 74 0 z" },
+   { x: 1066.9, y: 124, d: "M1103.9,104.9 l 0 38.3 -74 0 0 -38.3 z" },
+   { x: 1067.3, y: 82.3, d: "M1103.9,101.5 l -74 0 0 -22.7 6.7 -9.9 8.1 -5.8 59.2 0 z" }
   ] },
  12: { size: 28, black: [1, 3, 6, 8, 10], bounds: [1024.8, 65.6, 1296.8, 694.5], lead: [1296.7, 679.0],
   outline: "M1296.8,677.5 l -1.3 6.4 -3.5 5.4 -5.2 3.7 -6.3 1.5 -239.4 0 -8.8 -2.9 -6 -7.1 -1.5 -7 0 -594.9 2.5 -8.9 7.5 -6.6 7 -1.5 238.7 0 8.8 2.9 6 7.1 1.5 7 z",
@@ -285,6 +305,14 @@ const CONTROLS = {
   rail4: { name: 'bend rail 5', where: 'the bend rail above the chord buttons, its right end', kind: 'bent', main: { control: 480, value: 481 } },
   palm: { name: 'palm pad', where: 'left of the chord buttons, under the left palm', kind: 'bent', main: { control: 482, value: 483 } },
   ribbon: { name: 'thumb ribbon', where: 'the wedge below the seventh row', kind: 'bent', main: { control: 484, value: 485 } },
+  // the joystick piano's parts, drawn while it is fitted (harp plate 11): the stick pushes a setting
+  // each way, up, down, left and right (402-409), or bends and adds vibrato (396); the click, A and B
+  // each hold a setting while pressed (410-415)
+  stick: { name: 'stick', where: 'the thumbstick, pushed any way', kind: 'stick',
+           slots: [[402, 403], [404, 405], [406, 407], [408, 409]] },
+  click: { name: 'stick click', where: 'the thumbstick, pressed in', kind: 'press', main: { control: 414, value: 415 } },
+  buttonA: { name: 'A', where: 'the left button under the stick', kind: 'press', main: { control: 410, value: 411 } },
+  buttonB: { name: 'B', where: 'the right button under the stick', kind: 'press', main: { control: 412, value: 413 } },
 };
 const BENT_AREAS = ['rail0', 'rail1', 'rail2', 'rail3', 'rail4', 'palm', 'ribbon'];
 // what each area does, on top of its sheet; the ribbon's by how it reads (486)
@@ -294,8 +322,34 @@ const BENT_INTRO = {
   ribbonPlace: 'Where the thumb is along it: the preset\'s own at the left end, the value at the right, held while the thumb rests.',
   ribbonPress: 'How firmly the thumb presses, anywhere along it: the preset\'s own to the value.',
 };
-// which control's sheet edits each of these settings, for the search
-const CONTROL_OF = { 117: 'mod', 251: 'hover', 321: 'tap', 322: 'updown', 486: 'ribbon' };
+const JOYSTICK_PARTS = ['stick', 'click', 'buttonA', 'buttonB'];
+// the stick's ways, in its slots' order, and the arrow each is written with
+const STICK_WAYS = ['up', 'down', 'left', 'right'];
+const STICK_ARROWS = { up: '↑', down: '↓', left: '←', right: '→' };
+// whether the stick bends and adds vibrato: joystick mode's own part of 396, its 1 (firmware 132's other
+// switches: 2 latch and 4 freeze, what the modifier does with A, B and the click, 8 to 64 the chord walk,
+// 128 the arcade wheel as the stick)
+const stickBends = () => (num(396) & 1) === 1;
+// the chord walk's ways (firmware 132), in place of what the mode gives them: 8 colours the chord left
+// and right, 64 walks the bass up and down, or else 16 leans the third up to sus4 and down to sus2
+const STICK_WALK = { colours: 8, lean: 16, bass: 64 };
+const stickWalks = way => {
+  const mode = num(396);
+  if (way === 'left' || way === 'right') return (mode & STICK_WALK.colours) ? (way === 'left' ? 'tenser' : 'sweeter') : null;
+  if (mode & STICK_WALK.bass) return way === 'up' ? 'bass up' : 'bass down';
+  if (mode & STICK_WALK.lean) return way === 'up' ? 'sus4' : 'sus2';
+  return null;
+};
+// what the stick does, on top of its sheet, by joystick mode (396)
+const STICK_INTRO = {
+  settings: 'Pushed, it moves that way\'s setting from the preset\'s own toward the value, as far as it is pushed, and springs back with the stick.',
+  bend: 'Left and right bend the voices and up adds vibrato, as far as it is pushed; down moves its setting toward the value. All spring back with the stick.',
+  walk: 'The chord walk takes the ways marked below: it changes the chord you hold as you push, without striking it again.',
+};
+// which control's sheet edits each of these settings, for the search; the stick's has its mode,
+// orientation, bend and vibrato (396-401) too
+const CONTROL_OF = { 117: 'mod', 251: 'hover', 321: 'tap', 322: 'updown', 486: 'ribbon',
+  396: 'stick', 397: 'stick', 398: 'stick', 399: 'stick', 400: 'stick', 401: 'stick' };
 Object.entries(CONTROLS).forEach(([key, c]) => {
   [c.main, c.alt].forEach(slot => slot && [slot.control, slot.range, slot.value].forEach(a => { if (a) CONTROL_OF[a] = key; }));
   (c.slots ?? []).flat().forEach(a => CONTROL_OF[a] = key);
@@ -437,6 +491,15 @@ function slotSummary(key, layer) {
     if (num(334)) parts.push('drums');
     parts.push(`${valueText(187, num(187))} bpm`);
     return { text: parts.join(' · '), assigned: true };
+  }
+  if (c.kind === 'stick') {
+    const parts = STICK_WAYS.filter(stickWord).map(way => `${STICK_ARROWS[way]} ${stickWord(way)}`);
+    return parts.length ? { text: parts.join(' · '), assigned: true } : { text: 'nothing', assigned: false };
+  }
+  if (c.kind === 'press') {
+    const control = num(c.main.control);
+    if (!control) return { text: 'nothing', assigned: false };
+    return { text: `${targetName(c.main.control, control)} → ${valueText(control, num(c.main.value))}`, assigned: true };
   }
   const slot = c[layer] ?? c.main;   // the bent board's areas have no ♯ layer
   if (slot.fixed) return { text: slot.fixed, assigned: true, fixed: true };
@@ -694,6 +757,45 @@ function bentSvg() {
     area('ribbon', b.ribbon, word('ribbon', b.ribbon.x, b.ribbon.y, 0, 'middle'));
 }
 
+// what the stick does one way, in a few words, or null for nothing: the chord walk's way if it has one
+// (stickWalks), else in bend and vibrato (stickBends) left and right bend and up adds vibrato, and down
+// still moves its setting
+function stickWord(way) {
+  const walk = stickWalks(way);
+  if (walk) return walk;
+  if (stickBends() && way !== 'down') return way === 'up' ? 'vibrato' : way === 'left' ? 'bend down' : 'bend up';
+  const [control] = CONTROLS.stick.slots[STICK_WAYS.indexOf(way)];
+  return targetName(control, num(control));
+}
+
+// the joystick piano's stick, its click and A and B, each a control with what it does written by
+// it: the stick's four ways round its cap (left and right up its sides), the click across the cap's
+// middle, A and B under their keycaps
+function joystickSvg(plate) {
+  const { x, y, cap, frame } = plate.stick;
+  const word = (text, max, wx, wy, turn, size) => `<text class="map-joy-word${text ? '' : ' unset'}" x="${wx}" y="${wy}"` +
+    (turn ? ` transform="rotate(${turn} ${wx} ${wy})"` : '') + (size ? ` style="font-size:${size}px"` : '') +
+    `>${esc(shortened(text ?? 'nothing', max))}</text>`;
+  const title = key => `<title>${esc(controlName(key))}: ${esc(slotSummary(key, 'main').text)}</title>`;
+  const press = key => num(CONTROLS[key].main.control) ? targetName(CONTROLS[key].main.control, num(CONTROLS[key].main.control)) : null;
+  const ways = { up: [x, y - cap - 20, 0], down: [x, y + cap + 22, 0], left: [x - cap - 12, y, -90], right: [x + cap + 13, y, 90] };
+  return controlGroup('stick', `<rect class="map-hit" x="${x - frame}" y="${y - frame}" width="${2 * frame}" height="${2 * frame}"/>` +
+      `<rect class="map-part" x="${x - frame}" y="${y - frame}" width="${2 * frame}" height="${2 * frame}" rx="6"/>` +
+      `<circle class="map-shape" cx="${x}" cy="${y}" r="${cap}">${title('stick')}</circle>` +
+      STICK_WAYS.map(w => word(stickWord(w), ways[w][2] ? 12 : 14, ...ways[w])).join('')) +
+    controlGroup('click', `<circle class="map-shape" cx="${x}" cy="${y}" r="${Math.round(cap * 0.55)}">${title('click')}</circle>` +
+      word(press('click'), 10, x, y, 0, 16)) +
+    plate.buttons.map((b, i) => {
+      const key = i ? 'buttonB' : 'buttonA';
+      return controlGroup(key, `<rect class="map-part" x="${b.x - b.body}" y="${b.y - b.body}" width="${2 * b.body}" height="${2 * b.body}" rx="4"/>` +
+        `<rect class="map-shape" x="${b.x - b.cap}" y="${b.y - b.cap}" width="${2 * b.cap}" height="${2 * b.cap}" rx="4">${title(key)}</rect>` +
+        `<text class="map-glyph" x="${b.x}" y="${b.y}">${CONTROLS[key].name}</text>` + word(press(key), 10, b.x, b.y + b.body + 12, 0, 18));
+    }).join('');
+}
+
+// a name cut to fit where it is written
+const shortened = (text, max) => text.length > max ? text.slice(0, max - 1) + '…' : text;
+
 // ---- the drawing ----
 
 function knobShape(key) {
@@ -761,6 +863,7 @@ function renderMinichordMap() {
       `<rect class="map-shape${sharp ? ' pressed' : ''}" x="${MAP_SHARP.x}" y="${MAP_SHARP.y}" width="${MAP_SHARP.w}" height="${MAP_SHARP.h}" rx="4"/>` +
       `<text class="map-glyph" x="${MAP_SHARP.x + 20}" y="${MAP_SHARP.y + 21}">♯</text>`) +
     controlGroup('strings', plateSvg() + `<g id="map-strings">${stringsSvg()}</g>`) +
+    (fittedPlate()?.stick ? joystickSvg(fittedPlate()) : '') +   // on the plate, over the strings' control
     ['chord', 'harp', 'mod'].map(k => controlGroup(k, knobShape(k))).join('') +
     controlGroup('updown', `<rect class="map-hit" x="1320" y="500" width="100" height="150"/>` +
       `<path class="map-shape${mapLayer === 2 ? ' pressed' : ''}" d="${s.up}"/><path class="map-shape${mapLayer === 2 ? ' pressed' : ''}" d="${s.down}"/>`) +
@@ -795,7 +898,7 @@ function renderMapList() {
   const list = document.getElementById('map-list');
   if (!list) return;
   const keys = ['chord', 'harp', 'mod', 'hover', 'tap', 'updown', 'rhythm', 'chords', 'strings', 'light',
-    ...(fittedPlate() === MAP_BENT ? BENT_AREAS : [])];
+    ...(fittedPlate() === MAP_BENT ? BENT_AREAS : fittedPlate()?.stick ? JOYSTICK_PARTS : [])];
   list.innerHTML = keys.map(key => {
     const s = slotSummary(key, shownLayer());
     const extra = s.fixed ? ' · built in' : s.same ? ' · as turning' : '';
@@ -977,6 +1080,38 @@ function sheetBody(key) {
     // 486: firmware 121's bent board options, the ribbon's own switch first (111's two choices before it)
     if (key === 'ribbon') html += `<section class="cs-extra">${paramControl(486, findParameterBySysex(486)?.name ?? 'bent board options')}</section>`;
     return html;
+  }
+  if (c.kind === 'stick') {
+    // in bend and vibrato (stickBends) up is the vibrato and left and right the bend; down is its own either way.
+    // A way the chord walk takes (stickWalks) is the walk's in either mode
+    const bending = stickBends();
+    const walking = STICK_WAYS.some(stickWalks);
+    let html = `<p class="cs-intro">${bending ? STICK_INTRO.bend : STICK_INTRO.settings}` +
+      (walking ? ` ${STICK_INTRO.walk}` : '') + `</p>` +
+      `<section class="cs-extra">${paramControl(396, 'what it does')}</section><div class="cs-layers">`;
+    STICK_WAYS.forEach((way, i) => {
+      const walk = stickWalks(way);
+      if (walk) {
+        // left and right are one section, as the bend's are
+        if (way !== 'right') html += `<section class="cs-layer"><h3>${way === 'left' ? 'left and right' : way}</h3>` +
+          `<p class="cs-label">the chord walk: ${esc(way === 'left' ? 'tenser left, sweeter right' : walk)}</p></section>`;
+      } else if (bending && way === 'up') {
+        html += `<section class="cs-layer"><h3>up</h3>${paramControl(400, 'vibrato depth')}${paramControl(401, 'vibrato rate')}</section>`;
+      } else if (bending && way === 'left') {
+        html += `<section class="cs-layer"><h3>left and right</h3>${paramControl(398, 'bend range')}${paramControl(399, 'bends')}</section>`;
+      } else if (!bending || way === 'down') {
+        const [control, value] = c.slots[i];
+        html += `<section class="cs-layer"><h3>${way}</h3>${targetPicker(control, 'sweep')}` +
+          (num(control) ? paramControl(value, 'pushed all the way') : '') + `</section>`;
+      }
+    });
+    return html + `</div><section class="cs-extra">${paramControl(397, 'which way it reads')}</section>`;
+  }
+  if (c.kind === 'press') {
+    let html = `<p class="cs-intro">Pressed, it holds its setting at the value, and lets it go back to the preset's own as it is let go.</p>` +
+      `<section class="cs-layer">${targetPicker(c.main.control, 'tap')}`;
+    if (num(c.main.control)) html += paramControl(c.main.value, 'while pressed');
+    return html + '</section>';
   }
   if (c.kind === 'updown') {
     return `<p class="cs-intro">With ♯ held: ▼ reverts the preset, ▲ stops every sound.</p>` +
@@ -1272,7 +1407,7 @@ function setupMinichordMap() {
     if (e.target.matches('.cs-search')) {
       pickQuery = e.target.value;
       const list = sheet.querySelector('.cs-options');
-      const kind = CONTROLS[sheetControl].kind === 'tap' ? 'tap' : 'sweep';
+      const kind = ['tap', 'press'].includes(CONTROLS[sheetControl].kind) ? 'tap' : 'sweep';
       if (list) list.innerHTML = pickerOptions(pickingFor, kind);
       return;
     }
