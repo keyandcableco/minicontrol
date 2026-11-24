@@ -94,73 +94,73 @@
      "bank": 0,
      "name": "Bent Omnichord",
      "hue": 35,
-     "blurb": "From folk, as it is there."
+     "blurb": "The instrument the bends come from: an autoharp's strum plate over chord buttons, strummed guitar in rhythm mode on a CR-78, bent the way an Omnichord is. Nothing is bent until a hand bends it; every bend at its plainest."
     },
     {
      "bank": 1,
      "name": "Speak & Spell",
      "hue": 275,
-     "blurb": "From classical, as it is there."
+     "blurb": "A choir through a talking toy's speech chip: the sample rate already crushed down, aliasing round every vowel, and the stutter slicing in time with a glitch-kit beat, the way a bent Speak & Spell loops its last syllable."
     },
     {
      "bank": 2,
      "name": "8-bit Melt",
      "hue": 120,
-     "blurb": "From synth, as it is there."
+     "blurb": "A game console with the clock and the supply shared, as the hardware has them: the pitch drop goes two octaves down, slowly, and takes the music and the sample rate down with it, so the game melts like a cartridge pulled half out."
     },
     {
      "bank": 3,
      "name": "Dying Battery",
      "hue": 330,
-     "blurb": "From ambient, as it is there."
+     "blurb": "A music box on its last battery: already a little starved, its pitch sagging slowly a few semitones as the supply goes, the tune dragging with it."
     },
     {
      "bank": 4,
      "name": "Tape Eater",
      "hue": 330,
-     "blurb": "From piano, as it is there."
+     "blurb": "A piano on a cassette deck that's chewing the tape: the pitch drop is the wow, two semitones over most of a second, and the stutter is the tape catching on the capstan, in time with the lo-fi beat."
     },
     {
      "bank": 5,
      "name": "Cliqhop Bent",
      "hue": 15,
-     "blurb": "From synth, as it is there."
+     "blurb": "Clicks and cuts: the cliqhop kit and grooves, with the stutter catching the drums as well and running down into a buzz at the top of the knob, the crush on the sample rate alone."
     },
     {
      "bank": 6,
      "name": "Brownout Reese",
      "hue": 280,
-     "blurb": "From drum-and-bass, as it is there."
+     "blurb": "A detuned reese bass on a supply that can't take it: already a little starved, the bends interacting, so a hand over the plate browns the whole track out and the 174 beat stumbles with it."
     },
     {
      "bank": 7,
      "name": "Clock Crash",
      "hue": 140,
-     "blurb": "From synth, as it is there."
+     "blurb": "A Berlin-school sequence whose clock is bent the other way: up to four times the tempo, rushing, the stutter in time with whatever tempo the clock has reached."
     },
     {
      "bank": 8,
      "name": "Bent Rhodes",
      "hue": 30,
-     "blurb": "From electric-piano, as it is there."
+     "blurb": "A suitcase Rhodes through a crushed converter: a little bitcrush on everything already, the tremolo still swinging, the bends interacting lightly."
     },
     {
      "bank": 9,
      "name": "Starved Organ",
      "hue": 320,
-     "blurb": "From gen3, as it is there."
+     "blurb": "A church organ with its motor dying: the pitch drop sags five semitones over a second, as a tonewheel generator slows when the power goes, and the bends interact, so the hymn's beat slows with it."
     },
     {
      "bank": 10,
      "name": "Cracked Glass",
      "hue": 185,
-     "blurb": "From ambient, as it is there."
+     "blurb": "A glass harmonica with a crack in it: a few bits gone and a little starved already, crackling, the pitch drop a fifth."
     },
     {
      "bank": 11,
      "name": "Meltdown",
      "hue": 290,
-     "blurb": "From synth, as it is there."
+     "blurb": "Everything at once: a synthwave pad already starved and crushed, the bends interacting fully, the pitch drop two octaves over two seconds. Push any one and the others follow."
     }
    ]
   },
@@ -176,73 +176,73 @@
      "bank": 0,
      "name": "Talking Quartet",
      "hue": 45,
-     "blurb": "From gen3, as it is there."
+     "blurb": "A barbershop quartet ringing its chords pure, sung through a speech chip: the thumb moves the vowel the quartet sings, the palm makes the singers bigger, and the rail bends the chip."
     },
     {
      "bank": 1,
      "name": "Failing Cathedral",
      "hue": 260,
-     "blurb": "From classical, as it is there."
+     "blurb": "A cathedral organ with its blower on its last legs: the pitch drop sags five semitones over a second as the wind fails, the thumb shuts the swell box, and the palm pulls out more stops, the full organ."
     },
     {
      "bank": 2,
      "name": "Tremolo Rhodes",
      "hue": 25,
-     "blurb": "From electric-piano, as it is there."
+     "blurb": "A stage Rhodes whose tremolo lives under the hands: the palm presses it on, the thumb sets its speed, from a slow pulse to a shimmer, and the rail bends the amp."
     },
     {
      "bank": 3,
      "name": "Motor Vibes",
      "hue": 200,
-     "blurb": "From electric-piano, as it is there."
+     "blurb": "A vibraphone whose motor is the palm: resting, the bars pulse; and the thumb is the motor's speed, from a slow throb to a fast flutter. A palm laid on the harp still damps the bars."
     },
     {
      "bank": 4,
      "name": "Sobbing Clarinet",
      "hue": 50,
-     "blurb": "From world, as it is there."
+     "blurb": "A klezmer clarinet that sobs: the leftmost rail dot drops the whole band a tone, as a krekhts catches in the throat, the palm puts the clarinet in a hall, the thumb widens the vibrato, and the breath is how firmly the harp is held."
     },
     {
      "bank": 5,
      "name": "Worn Adagio",
      "hue": 0,
-     "blurb": "From classical, as it is there."
+     "blurb": "A string orchestra on a worn record: the thumb moves the bows toward the bridge, the palm brings in more players, and the rail is the record's warp, crackle and skip."
     },
     {
      "bank": 6,
      "name": "Bent Acid",
      "hue": 100,
-     "blurb": "From synth, as it is there."
+     "blurb": "A 303-style acid line with the cutoff on the thumb and the resonance on the palm, and the rail bending the whole machine: the clock dragging the pattern, the stutter catching it."
     },
     {
      "bank": 7,
      "name": "Bent Amen",
      "hue": 10,
-     "blurb": "From drum-and-bass, as it is there."
+     "blurb": "An amen break the hands can tear: the palm is the break's fader, the rightmost rail dot catches it in a stutter, in time, drums and all, and the thumb drags its tempo down, a turntable slowed by hand."
     },
     {
      "bank": 8,
      "name": "Bent Bhairav",
      "hue": 40,
-     "blurb": "From world, as it is there."
+     "blurb": "Raga Bhairav at dawn over a tanpura: the palm brings the tanpura up, the thumb opens its jawari, the buzz of its bridge, and the rail bends the drone, a pitch drop of a semitone as a meend of the whole instrument."
     },
     {
      "bank": 9,
      "name": "Bent Dub",
      "hue": 150,
-     "blurb": "From gen2, as it is there."
+     "blurb": "A dub melodica with the mixing desk under the hands: the palm throws the melodica into the echo, the thumb shortens the echo's time, warping it like a tape echo's head being moved, and the rail is the desk overloading."
     },
     {
      "bank": 10,
      "name": "Deflating Pipes",
      "hue": 120,
-     "blurb": "From world, as it is there."
+     "blurb": "Highland pipes with the bag running out: the thumb lets the bag go, three semitones down and held where the thumb rests, and the palm takes the chanter into the glen, its echo off the hills."
     },
     {
      "bank": 11,
      "name": "Rusted Gamelan",
      "hue": 30,
-     "blurb": "From world, as it is there."
+     "blurb": "A gamelan left out in the rain: the thumb rusts it, crushing the bits as it slides, the palm opens the gongs' space, and a palm laid on the harp still damps the bars."
     }
    ]
   },
@@ -270,7 +270,7 @@
      "bank": 2,
      "name": "Cantus Choir",
      "hue": 275,
-     "blurb": "From gen2, as it is there."
+     "blurb": "A sampled choir on the chord buttons, in 31-tone equal temperament with purity on, so every chord is sung in just intonation, its fifths pure as well as its thirds, the way a choir tunes by ear, and the root never drifts. The voices move like a choir's, and the first note of each harp gesture becom…"
     },
     {
      "bank": 3,
@@ -294,7 +294,7 @@
      "bank": 6,
      "name": "Chamber Strings",
      "hue": 340,
-     "blurb": "From gen2, as it is there."
+     "blurb": "A string quartet that keeps strict four-part voice leading, with no parallel fifths or octaves, in 31-tone equal temperament with purity on, so its chords ring pure, fifths and thirds both, as a quartet tunes them. The bass line is plucked under the bowed upper three, and the harp is pizzicato too,…"
     },
     {
      "bank": 7,
@@ -306,13 +306,13 @@
      "bank": 8,
      "name": "Pocket Orchestra",
      "hue": 90,
-     "blurb": "From gen2, as it is there."
+     "blurb": "A small orchestra on the chord buttons: plucked basses, a string quartet in the middle and a choir on the top line, voiced like an arrangement and tuned pure, chord by chord, as an orchestra listens to itself. The mod knob hands the top line to another section: flute, piano, pizzicato, choir or str…"
     },
     {
      "bank": 9,
      "name": "Concert Harp",
      "hue": 55,
-     "blurb": "From gen2, as it is there."
+     "blurb": "A plucked string model harp, strings fanned out low left to high right as if sitting at it, over a soft string section. The strings are tuned to the scale of each chord, so a sweep is a harpist's glissando, and both tune a little toward just intonation, as an ensemble does by ear. Pluck harder or s…"
     },
     {
      "bank": 10,
@@ -564,7 +564,7 @@
      "bank": 10,
      "name": "Lo-fi Study",
      "hue": 265,
-     "blurb": "From gen3, as it is there."
+     "blurb": "A worn electric piano with ninth chords on the buttons, a soft felt pluck on the harp and a dusty, loose beat. Double tap to record a progression into the chord memory, double tap again and it plays itself, so both hands can noodle on the harp. A hand over the plate muffles everything, as if throug…"
     },
     {
      "bank": 11,
@@ -832,73 +832,155 @@
      "bank": 0,
      "name": "Hands-On Rhodes",
      "hue": 200,
-     "blurb": "From electric-piano, as it is there."
+     "blurb": "A stage Rhodes with its pedals under the fingers: the rail's dots are tremolo, vibrato, chorus, echo and a big room for the melody, the palm keeps a held chord at full, and the thumb sets the tremolo's speed."
     },
     {
      "bank": 1,
      "name": "Hands-On Strings",
      "hue": 280,
-     "blurb": "From classical, as it is there (the mod knob's alternate lets the chords ring, since the palm has the ensemble)."
+     "blurb": "A string orchestra conducted by the fingers: the rail's dots are tremolando, vibrato, the bows toward the bridge, an echo off the back wall and the solo line into the hall, the palm brings in more players, and the thumb sets the solo's vibrato."
     },
     {
      "bank": 2,
      "name": "Hands-On Organ",
      "hue": 320,
-     "blurb": "From gen3, as it is there."
+     "blurb": "A tonewheel organ on the chords with a piano on the harp: the thumb steps the drawbars from gospel to full organ, the palm clicks the percussion on, and the rail's dots are the scanner vibrato, the chords hanging on, an echo on the organ, an echo on the piano and the piano spreading wide. The doubl…"
     },
     {
      "bank": 3,
      "name": "Hands-On Pad",
      "hue": 300,
-     "blurb": "From synth, as it is there."
+     "blurb": "A synthwave pad whose filter lives under the hands: the rail's dots are resonance, the filter breathing deeper, vibrato, a pulse and an echo, the palm puts it in a big reverb, and the thumb brightens the lead."
     },
     {
      "bank": 4,
      "name": "Hands-On Guitar",
      "hue": 30,
-     "blurb": "From classical, as it is there."
+     "blurb": "A nylon-string guitar plugged into a row of pedals: the rail's dots are a surf tremolo, a vibrato, the amp breaking up, a slapback echo on the picked line and a spring reverb on the strummed chords, the palm brings in a second guitar on the chords, and the thumb sets the tremolo's speed."
     },
     {
      "bank": 5,
      "name": "Hands-On Vibes",
      "hue": 180,
-     "blurb": "From electric-piano, as it is there."
+     "blurb": "A vibraphone on the harp over piano chords: the palm pulses the bars like a motor and the thumb sets its speed, and the rail's dots are a vibrato on the chords, an echo on the bars, the bars spreading wide, the chords pulsing too and a room for the chords."
     },
     {
      "bank": 6,
      "name": "Hands-On Groove",
      "hue": 90,
-     "blurb": "From gen3, as it is there."
+     "blurb": "A beat with its desk under the hands: the thumb pushes the tempo, the palm makes it swing (lift it and the beat goes straight), and the rail's dots are a room, the chords pulsing, an echo, the chords crunching and the filter squelching."
     },
     {
      "bank": 7,
      "name": "Hands-On Steel",
      "hue": 165,
-     "blurb": "From gen3, as it is there."
+     "blurb": "A steel pan with the player's roll under the palm: resting, the notes roll, and the thumb sets how fast; the rail's dots are a vibrato, an echo, the cuatro chords doubling, the pans spreading and the chords shimmering."
     },
     {
      "bank": 8,
      "name": "Hands-On Accordion",
      "hue": 330,
-     "blurb": "From folk, as it is there."
+     "blurb": "A Cajun accordion with the bellows under the hands: the palm shakes the bellows, the thumb sets how fast, and the rail's dots are the musette's shimmer, a vibrato on the melody, a nasal reed, an echo and the dance hall."
     },
     {
      "bank": 9,
      "name": "Hands-On Choir",
      "hue": 45,
-     "blurb": "From gen2, as it is there."
+     "blurb": "A choir with the conductor's hands on the plate: the palm brings in more singers, the thumb sends them into the distance, and the rail's dots are a vibrato, each chord swelling in slowly, an echo, the chords hanging on and the cathedral."
     },
     {
      "bank": 10,
      "name": "Hands-On Raga",
      "hue": 40,
-     "blurb": "From world, as it is there."
+     "blurb": "Raga Bhairav at dawn with the tanpura under the hands: the palm opens its jawari, the thumb sets the gamak's speed, and the rail's dots are a gamak on the melody, the tanpura plucked faster, an echo, the tanpura's room and the chords shimmering."
     },
     {
      "bank": 11,
      "name": "Hands-On Brass",
      "hue": 15,
-     "blurb": "From synth, as it is there (the chords a little quieter with the palm off its pad, so resting it swells them to their own level)."
+     "blurb": "Synth brass with the section's breath under the hands: the palm swells it, the thumb brightens the lead, and the rail's dots are a vibrato on the section, a growl, a tremolo, an echo and the hall."
+    }
+   ]
+  },
+  {
+   "id": "joystick",
+   "title": "Joystick",
+   "author": "Key & Cable",
+   "description": "Twelve instruments for the joystick harp, one from each of the twelve sets that play on any plate, each with the stick, A, B and the click set up to do something its players do: a pedal steel's pedals and bar, a quartet's chords and bass singer, wonky neo-soul keys, a marimba's roll, a nocturne's rubato and walking bass, an organ's stops and pedals, a sitar's meend, a dub desk, a 303's knobs, a sampler under finger drums, a circuit bender's probe and a whale's dive.",
+   "firmware": 132,
+   "file": "presets/joystick/joystick.backup.json",
+   "presets": [
+    {
+     "bank": 0,
+     "name": "Steel Pedals",
+     "hue": 195,
+     "blurb": "A pedal steel over a country band. Flick the stick right and the chord takes the E9 neck's sixths and ninths, left its tenser chords; hold A and they slide in like the pedals. Push up and the bar shakes; hold the stick down as you pick and ease it up for the swell."
+    },
+    {
+     "bank": 1,
+     "name": "Barbershop Vowels",
+     "hue": 30,
+     "blurb": "A barbershop quartet: flick the stick right for the sixths and ninths of a tag, left for its spicier chords, and down or up to walk the bass singer under the chord. Hold A and the chord locks into pure tuning and rings. B swells, the click hangs the chord."
+    },
+    {
+     "bank": 2,
+     "name": "Wonky Keys",
+     "hue": 120,
+     "blurb": "Neo-soul keys over a loose boom bap. On the 7, maj7 and m7 buttons the stick adds the rest: flick right for 9ths and 13ths, left for #11s and altered tones. Push up and the chords warble like worn tape, down and they muffle. A leans the beat late, B drops it out."
+    },
+    {
+     "bank": 3,
+     "name": "Marimba Roll",
+     "hue": 160,
+     "blurb": "The marimba doble of Guatemala, its long keyboard under one hand: push the stick up and the notes you hold roll, the mallets alternating; lean left for the bass player's end, right for the treble's; push down for soft yarn mallets. A brings in the charleo's buzz on your notes."
+    },
+    {
+     "bank": 4,
+     "name": "Rubato Nocturne",
+     "hue": 60,
+     "blurb": "A nocturne with its rubato on the stick: lean left and the left hand's arpeggio holds back, lean right and it presses on, so the time breathes. Flick down or up and the left hand's bass walks a step under the melody. A and B move the melody an octave up or down."
+    },
+    {
+     "bank": 5,
+     "name": "Organ Stops",
+     "hue": 270,
+     "blurb": "A pipe organ: flick the stick right for the warm added notes of a hymn's last chord, left for its tense ones, and down or up to walk the pedals' bass line. A pulls out the four-foot, B the sixteen-foot: both for the full organ. The click holds the chord."
+    },
+    {
+     "bank": 6,
+     "name": "Bhairav Meend",
+     "hue": 25,
+     "blurb": "Raga Bhairav at dawn on a sitar, the stick its left hand: push right and the held note is pulled up, a meend, as far as a major third; push up for andolan, the slow swing Bhairav gives its flat second and sixth. Press the stick in and the strip becomes the tabla."
+    },
+    {
+     "bank": 7,
+     "name": "Dub Throw",
+     "hue": 0,
+     "blurb": "A dub engineer's desk on the stick, over a reggae skank and a melodica: push up to bring the echo in, down to let it feed on itself, and lean left to darken the echo, right to brighten it, as it rings. Press the stick in and the tape winds down."
+    },
+    {
+     "bank": 8,
+     "name": "Acid Stick",
+     "hue": 100,
+     "blurb": "A 303 with its knobs on the stick: push up and the filter opens, down and it shuts; lean left and the resonance screams, right and it distorts. A jumps the line an octave, B drops the drums out for the breakdown, and the click swings it."
+    },
+    {
+     "bank": 9,
+     "name": "Jungle Pads",
+     "hue": 340,
+     "blurb": "Finger-drummed jungle: the strip is the dusty kit's twelve pads and A, B and the click are a kick, a snare and a hat. The stick is the sampler: lean right to stutter the break, left to slow it toward half time, push down for a crunchier sampler, up to make the sub growl."
+    },
+    {
+     "bank": 10,
+     "name": "Omnichord Bender",
+     "hue": 35,
+     "blurb": "The Omnichord, circuit-bent, with its bends on the stick: push down and it sags in pitch, up and the voltage starves, left and the clock drags the beat, right and it bitcrushes. Press the stick in to stutter; hold A and the bends feed each other."
+    },
+    {
+     "bank": 11,
+     "name": "Whale Dive",
+     "hue": 220,
+     "blurb": "A whale over a slow ocean, its song on the stick: push left and the held note dives an octave, right and it rises an octave; push up for a slow, wide warble, down and the song echoes further out. A sings as the blue whale, B as its calf."
     }
    ]
   },
@@ -1166,13 +1248,13 @@
      "bank": 1,
      "name": "Island Steel",
      "hue": 165,
-     "blurb": "From gen3, as it is there."
+     "blurb": "A steel pan on the harp, bright and bell-like, ping-ponging between two pans across the stereo field, over a strummed cuatro and a soca band. Strum fast for a roll. A fill in rhythm mode drops the band into a reggae one drop for a verse, and the next fill brings the soca back."
     },
     {
      "bank": 2,
      "name": "Highland Pipes",
      "hue": 120,
-     "blurb": "From gen3, as it is there."
+     "blurb": "A pipe chanter on the harp, in the pipes' mixolydian scale, over drones that never stop, and an accordion on the chord buttons, all in just intonation. The chanter can't play louder or softer, like the real one: shape the tune with grace notes instead, holding a note and tapping the one beside it.…"
     },
     {
      "bank": 3,
@@ -1190,13 +1272,13 @@
      "bank": 5,
      "name": "Desert Blues",
      "hue": 40,
-     "blurb": "From gen3, as it is there."
+     "blurb": "A driven electric guitar in the minor pentatonic, played the Saharan way: hold a note and tap the next string for hammer-ons, lift for pull-offs, and lay the palm across to mute. The chord buttons are a droning bass and rhythm guitar on root and fifth. Double tap to loop a riff (a bar counted in),…"
     },
     {
      "bank": 6,
      "name": "Rast on Oud",
      "hue": 10,
-     "blurb": "From gen3, as it is there."
+     "blurb": "An oud in maqam Rast, in quarter tones: strum upward and the strings play Rast's way up, with its half-flat E and B; play a falling line and they take the B flat of its way down. Hammer on from a held note for an oud player's ornaments. Double tap to move into Suznak. The chord buttons hold a strin…"
     },
     {
      "bank": 7,
@@ -1208,25 +1290,25 @@
      "bank": 8,
      "name": "Yaman at Dusk",
      "hue": 55,
-     "blurb": "From gen3, as it is there."
+     "blurb": "A santoor in raga Yaman, the evening raga, over a tanpura, a soft harmonium on the chord buttons, and the recorded tabla playing kehrwa. Sweep up the strings and they climb Yaman's way up, skipping Pa; sweep down and they fall its way down, through Pa. Everything is tuned in just intonation from Sa…"
     },
     {
      "bank": 9,
      "name": "Midnight Raga",
      "hue": 240,
-     "blurb": "From gen2, as it is there."
+     "blurb": "A tanpura plucking its four strings over the droned chords, the recorded tabla playing teental on top in rhythm mode, and a ribbon sitar for meend through raga Darbari Kanada, the midnight raga, in a tuning of pure fifths. Every chord button whose root is in the raga makes a drone under it: Sa, Ma,…"
     },
     {
      "bank": 10,
      "name": "Bronze Garden",
      "hue": 75,
-     "blurb": "From gen3, as it is there."
+     "blurb": "A gamelan: the harp is a bronze metallophone in slendro, its five notes nearly equal steps apart, ringing long with a slow shimmer, neighbouring strings answering from opposite sides. Lay a hand flat to damp it. The chord buttons strike gongs that hum and beat as they fade (C, D, F, G and A are sle…"
     },
     {
      "bank": 11,
      "name": "Koto & Sho",
      "hue": 340,
-     "blurb": "From gen3, as it is there."
+     "blurb": "A koto in hirajoshi: rest fingers on the strings and they sound as you lift them; press a ringing string with another finger and it bends up, settling on the semitone and the whole tone, as a koto player presses beside the bridge. Under it a sho, the mouth organ of gagaku, plays shimmering clusters…"
     }
    ]
   }

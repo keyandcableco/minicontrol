@@ -38,6 +38,14 @@ BENT_AREAS = {472, 474, 476, 478, 480, 482, 484}
 # counting, so it doesn't fight the knob, hover or double tap that also moves it
 BEND_DEPTHS = {430, 433, 434, 436, 438}
 TAP_TARGETS = {200: 201, 209: 210, 211: 212}
+# the joystick harp (harp plate 11, firmware 120): the stick's four directions (up, down, left, right) move a
+# setting from the stored value as hover does, and A, B and the click hold one while pressed. Both put their
+# value on again every 250 ms while pushed or held, so a setting that restarts the sound each time it is put on
+# (a voice, the rhythm style, the time signature, the chord ensemble, whose sweep and delay line start over)
+# would stutter, and an action would step on each time.
+JOY_DIRECTIONS = {402: 403, 404: 405, 406: 407, 408: 409}
+JOY_BUTTONS = {410: 411, 412: 413, 414: 415}
+JOY_RESTARTS = {259, 264, 265, 270, 271, 272, 273, 274, 393}
 # the preset's name (firmware 50): two ASCII letters to each of the twelve settings from 290, the first
 # in the low seven bits; on older firmware it is kept but not shown
 NAME_FIRST, NAME_SLOTS = 290, 12
@@ -85,7 +93,8 @@ def build(preset, params, firmware=FIRMWARE):
     settings = preset["settings"]
     problems = []
     # the settings naming a target first, so the values that follow them are read in its units
-    order = sorted(settings, key=lambda a: 0 if a in KNOB_TARGETS or a in TAP_TARGETS else 1)
+    targets = set(KNOB_TARGETS) | set(TAP_TARGETS) | set(JOY_DIRECTIONS) | set(JOY_BUTTONS)
+    order = sorted(settings, key=lambda a: 0 if a in targets else 1)
     for a in order:
         v = settings[a]
         if a in RESERVED or a not in params:
@@ -95,12 +104,16 @@ def build(preset, params, firmware=FIRMWARE):
         if round(float(p.get("introduction_version") or 0) * 100) > firmware:
             problems.append(f"{label(p)} came in firmware {p['introduction_version']}, after the stamp ({firmware}): "
                             f"a minichord loading the preset would reset it")
-        if (a in KNOB_TARGETS or a in TAP_TARGETS) and v:
+        if a in targets and v:
             t = params.get(v)
-            if a in KNOB_TARGETS:
+            if a in KNOB_TARGETS or a in JOY_DIRECTIONS:
                 ok = t is not None and v not in ACTIONS and (t.get("controls") or "all") == "all"
+            elif a in JOY_BUTTONS:
+                ok = t is not None and v not in ACTIONS and (t.get("controls") or "all") in ("all", "tap")
             else:
                 ok = v in ACTIONS or (t is not None and (t.get("controls") or "all") in ("all", "tap"))
+            if (a in JOY_DIRECTIONS or a in JOY_BUTTONS) and v in JOY_RESTARTS:
+                ok = False
             if not ok:
                 problems.append(f"{label(p)}: {v} isn't a setting that control can move")
         source = p
@@ -125,6 +138,17 @@ def build(preset, params, firmware=FIRMWARE):
         if values[a] and values[a] not in ACTIONS:
             kind = "area" if a in BENT_AREAS else "tap" if a in TAP_TARGETS else "hover" if a in (249, 325) else "knob"
             owners.setdefault(values[a], set()).add((kind, "hover" if a in (249, 325) else label(params[a])))
+    # The stick is live as hover is, and fights any other control on its setting; its directions may share one
+    # (left and right sweeping it both ways), and so may A, B and the click (an octave up and one down). Only a
+    # preset that sets the joystick is checked: the others keep its defaults, the down direction on the harp's
+    # filter, whatever else moves that.
+    if any(a in settings for a in range(396, 416)):
+        for a in JOY_DIRECTIONS:
+            if values[a]:
+                owners.setdefault(values[a], set()).add(("hover", "the joystick"))
+        for a in JOY_BUTTONS:
+            if values[a]:
+                owners.setdefault(values[a], set()).add(("tap", "the joystick's buttons"))
     for target, who in owners.items():
         controls = {name for kind, name in who if kind != "area"}
         live = {name for kind, name in who if kind in ("knob", "hover")}
