@@ -766,7 +766,59 @@ CHORD_MEMORY_ACTIONS = [
 ]
 chord_memory_buttons = '\n'.join(f'''            <div class="button_div">
               <button class="looper-btn inactive" data-looper-action="{action}" data-address="287" version="0.47" aria-label="chord memory {name}" title="chord memory {name}: {title}">{label}</button>
-            </div>''' for action, label, name, title in CHORD_MEMORY_ACTIONS)
+            </div>''' for action, label, name, title in CHORD_MEMORY_ACTIONS) + '''
+            <div class="button_div">
+              <button type="button" id="song-btn" class="always-on" popovertarget="song-sheet" title="a song's chords from iReal Pro, played by chord memory, the accompaniment and the harp following it (firmware 133)">song</button>
+            </div>'''
+
+# A song into chord memory (songs.js, firmware 133): an iReal Pro link or playlist pasted, or its HTML
+# export opened or dropped; the tune chosen, its chart drawn as one chorus with what the minichord plays
+# differently marked, and play sets the style, tempo, bar and key live, sends the chords and plays them.
+# The chart can be read with no minichord at hand; songs.js says what play needs.
+SONG_SHEET_HTML = '''
+    <!-- a song's chords played by chord memory: songs.js reads the chart, sends it and follows the bar -->
+    <div id="song-sheet" class="minishop-sheet song-sheet" popover aria-labelledby="song-title">
+      <div class="minishop-head">
+        <div>
+          <h2 id="song-title">songs</h2>
+          <p class="controls-sheet-where">a chord chart played by chord memory, the accompaniment and the harp following it</p>
+        </div>
+        <button type="button" class="settings-close always-on" popovertarget="song-sheet" popovertargetaction="hide" aria-label="close the songs"><span class="glyph">✕</span></button>
+      </div>
+      <div class="song-body">
+        <textarea id="song-paste" class="always-on" rows="2" placeholder="paste an iReal Pro link or playlist here" aria-label="an iReal Pro link or playlist" spellcheck="false" autocomplete="off"></textarea>
+        <div class="song-in-row">
+          <label class="kit-pick-btn" title="iReal Pro's HTML export of a song or a playlist">open a file <input type="file" id="song-file" class="always-on" accept=".html,.htm,.txt,text/html,text/plain"></label>
+          <span class="song-hint">or drop the file here. In iReal Pro: share, then the chord chart's HTML, or copy the link from a forum post.</span>
+        </div>
+        <div id="song-pick" class="song-pick" hidden>
+          <p id="song-list-name" class="song-about"></p>
+          <input type="search" id="song-find" class="always-on" placeholder="find a song" aria-label="find a song" autocomplete="off">
+          <select id="song-list" class="always-on" size="6" aria-label="the songs"></select>
+        </div>
+        <div id="song-card" class="song-card" hidden>
+          <h3 id="song-name"></h3>
+          <p id="song-about" class="song-about"></p>
+          <div class="song-choices">
+            <label>key <select id="song-key" class="always-on"></select></label>
+            <label>feel <select id="song-feel" class="always-on"></select></label>
+            <label>tempo <input type="number" id="song-tempo" class="always-on" min="30" max="300" step="1" inputmode="numeric"></label>
+            <label title="how many times through the tune, the minichord's ending on the last; 0 keeps going till stop">choruses <input type="number" id="song-choruses" class="always-on" min="0" max="99" step="1" inputmode="numeric"></label>
+            <label class="song-check"><input type="checkbox" id="song-countin" class="always-on"> count-in</label>
+            <label class="song-check"><input type="checkbox" id="song-drums" class="always-on"> drums</label>
+          </div>
+          <div id="song-chart" class="song-chart" aria-label="the chart, one chorus"></div>
+          <p id="song-notes" class="song-notes"></p>
+          <div class="song-buttons">
+            <button type="button" id="song-play" class="always-on"><span class="glyph">▶</span> play on the minichord</button>
+            <button type="button" id="song-stop" class="always-on" disabled><span class="glyph">■</span> stop</button>
+            <span id="song-where" class="song-where"></span>
+          </div>
+          <p class="settings-hint song-unsaved">Play sets the style, the tempo, the bar and the key on the minichord, as loading a preset does: save to a bank to keep them.</p>
+        </div>
+        <div id="song-status" class="song-status" role="status"></div>
+      </div>
+    </div>'''
 token_themes = json.dumps([t['id'] for t in THEMES if t.get('tokens')])
 all_themes = json.dumps([t['id'] for t in THEMES])
 
@@ -1094,7 +1146,7 @@ html_template = '''<!DOCTYPE html>
           <button type="button" id="banksets-write" class="always-on">write to the minichord</button>
         </div>
       </div>
-    </div>{firmware_sheet}
+    </div>{firmware_sheet}{song_sheet}
     <!-- what is reached for now and then, out of the way until the settings button opens it -->
     <div id="settings-drawer" class="settings-drawer" popover aria-labelledby="settings-title">
       <div class="settings-panel">
@@ -1228,6 +1280,7 @@ html_template = '''<!DOCTYPE html>
   <script src="listen.js"></script>
   <script src="tuning.js"></script>
   <script src="kits.js"></script>
+  <script src="songs.js"></script>
   <script src="flash.js"></script>
   <script src="update.js"></script>
   <script src="controls.js"></script>
@@ -1276,6 +1329,7 @@ html_content = html_template.format(
     looper_buttons=looper_buttons,
     chord_memory_buttons=chord_memory_buttons,
     firmware_sheet=FIRMWARE_SHEET_HTML,
+    song_sheet=SONG_SHEET_HTML,
     token_themes=token_themes,
     all_themes=all_themes
 )

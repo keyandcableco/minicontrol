@@ -33,6 +33,11 @@ class MiniChordController {
     this.kitHeld = [];
     this.kit_held_most = 4096;  // past this many (a knob turned for a whole upload), the oldest go
     this.onPausedSend = null;
+    // A song into chord memory (firmware 133, songs.js): progression messages are F0 7D 70 <op> ... F7,
+    // each reply to onProgression as it came (null when the minichord goes away). The MIDI clock out
+    // (266) and its Start and Stop go to onClock, a byte each, for the bar a song is at.
+    this.onProgression = null;
+    this.onClock = null;
     this.has_page1 = false;     // whether the minichord answered for page 1
     this.page1_defaults = {};   // address -> stored default, from parameters.json (index.js)
     this.pendingDump = null;    // page 0, held while page 1 is asked for
@@ -126,6 +131,7 @@ class MiniChordController {
       this.kitPaused = false;
       this.kitHeld = [];
       if (this.onKit) this.onKit(null);
+      if (this.onProgression) this.onProgression(null);
       this.dropPendingDump();
       // Clean up input handlers
       for (const input of event.target.inputs.values()) {
@@ -152,6 +158,11 @@ class MiniChordController {
   // the notes it plays, its bends and its MTS tunings go to whoever listens (the tuning circle),
   // not into the settings dump below
   const status = midiMessage.data[0];
+  // the clock and its Start and Stop (MIDI clock out, 266): a byte each, never a dump
+  if (status >= 0xF8) {
+    if (this.onClock) this.onClock(status);
+    return;
+  }
   if (status < 0xF0 || (status === 0xF0 && midiMessage.data[1] === 0x7F && midiMessage.data[3] === 0x08)) {
     if (this.onMidi) this.onMidi(midiMessage.data);
     return;
@@ -164,6 +175,11 @@ class MiniChordController {
   // a kit reply (7D 6B), before any length is taken for a dump: kits.js reads it
   if (data.length >= 3 && data[0] === 0x7D && data[1] === 0x6B) {
     if (this.onKit) this.onKit(midiMessage.data);
+    return;
+  }
+  // a progression reply (7D 70): songs.js reads it
+  if (data.length >= 3 && data[0] === 0x7D && data[1] === 0x70) {
+    if (this.onProgression) this.onProgression(midiMessage.data);
     return;
   }
   if (data.length === 3 + this.page_size * 2 + 1 && data[0] === 0x7D && data[1] === 0x6D) {
@@ -375,6 +391,30 @@ deliverDump(processedData) {
       return true;
     } catch (error) {
       console.error("sendKitMessage failed:", error);
+      return false;
+    }
+  }
+
+  // A progression message, whole (F0 7D 70 ... F7), checked as a kit message is. Not during a kit upload,
+  // when the minichord drops what isn't the kit's.
+  sendProgression(message) {
+    if (!this.device || this.kitPaused) return false;
+    const n = message.length;
+    if (n < 7 || message[0] !== 0xF0 || message[1] !== 0x7D || message[2] !== 0x70 || message[n - 1] !== 0xF7) {
+      console.error("Not a progression message:", message);
+      return false;
+    }
+    for (let i = 1; i < n - 1; i++) {
+      if (!Number.isInteger(message[i]) || message[i] < 0 || message[i] > 0x7F) {
+        console.error(`Progression message byte ${i} is ${message[i]}, not data`);
+        return false;
+      }
+    }
+    try {
+      this.device.send(message);
+      return true;
+    } catch (error) {
+      console.error("sendProgression failed:", error);
       return false;
     }
   }

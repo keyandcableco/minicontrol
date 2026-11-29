@@ -23,6 +23,7 @@ const SHELL = [
   'listen.js',
   'tuning.js',
   'kits.js',
+  'songs.js',
   'kit-formats/aiff.js',
   'flash.js',
   'update.js',

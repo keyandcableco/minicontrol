@@ -3029,3 +3029,100 @@
   .fw-step { padding-left: 42px; }
   .fw-step .fw-buttons button:not(.fw-quiet), .fw-box .fw-buttons button:not(.fw-quiet) { flex: 1 1 100%; }
 }
+
+/* songs (songs.js): a chord chart read in, one chorus drawn four bars a row, the bar playing lit */
+.song-sheet { width: min(720px, calc(100vw - 32px)); }
+.song-sheet [hidden] { display: none !important; }
+.song-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 -22px;
+  padding: 6px 22px calc(18px + env(safe-area-inset-bottom));
+}
+.song-body.song-drop-over { outline: 2px dashed var(--primary-color); outline-offset: -6px; }
+#song-paste {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--track-color);
+  border-radius: 6px;
+  background: var(--background-color);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.85em;
+  resize: vertical;
+}
+.song-in-row, .song-choices, .song-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+.song-hint { flex: 1 1 220px; font-size: 0.85em; line-height: 1.4; opacity: 0.75; }
+.song-pick { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+#song-list { width: 100%; }
+.song-card { margin-top: 14px; }
+.song-card h3 { margin: 0; font-size: 1.15em; }
+.song-about { margin: 2px 0 0; font-size: 0.85em; opacity: 0.75; }
+.song-choices label { display: inline-flex; align-items: center; gap: 5px; font-size: 0.9em; }
+#song-find, #song-tempo, #song-choruses {
+  padding: 3px 6px;
+  border: 1px solid var(--track-color);
+  border-radius: 4px;
+  background: var(--background-color);
+  color: var(--text-primary);
+  font: inherit;
+}
+#song-tempo, #song-choruses { width: 4.5em; font-size: 0.95em; }
+/* the chart: four bars a row, each chord as wide as it is long */
+.song-chart {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 12px 0 6px;
+  border-top: 1px solid var(--track-color);
+  border-left: 1px solid var(--track-color);
+}
+.song-bar {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-height: 2.4em;
+  padding: 15px 5px 5px;
+  border-right: 1px solid var(--track-color);
+  border-bottom: 1px solid var(--track-color);
+  box-sizing: border-box;
+}
+.song-bar.now { background: color-mix(in srgb, var(--primary-color) 24%, transparent); }
+.song-mark {
+  position: absolute;
+  top: 1px;
+  left: 5px;
+  font-size: 0.7em;
+  font-weight: bold;
+  opacity: 0.8;
+}
+.song-chord {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: bold;
+}
+.song-chord .q { font-weight: normal; font-size: 0.85em; }
+.song-chord.approx { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.song-same, .song-nc { font-weight: normal; opacity: 0.6; }
+.song-notes { margin: 6px 0; font-size: 0.85em; line-height: 1.45; opacity: 0.85; }
+.song-notes:empty, .song-status:empty, .song-where:empty { display: none; }
+.song-where { font-size: 0.9em; opacity: 0.8; }
+.song-status { margin-top: 8px; font-size: 0.9em; line-height: 1.4; }
+.song-unsaved { margin: 8px 0 0; }
+.song-sheet button:disabled { opacity: 0.5; cursor: default; }
+@media (max-width: 600px) {
+  .song-body { margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
+  .song-bar { padding: 13px 3px 4px; font-size: 0.85em; }
+}
