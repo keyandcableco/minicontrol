@@ -3062,6 +3062,17 @@
   margin-top: 8px;
 }
 .song-hint { flex: 1 1 220px; font-size: 0.85em; line-height: 1.4; opacity: 0.75; }
+/* the page's details are a column of the settings, 450 px at most: here they are as wide as the sheet */
+.song-sheet details { max-width: none; overflow-x: visible; }
+.song-typing { margin-top: 8px; font-size: 0.9em; }
+.song-typing summary { cursor: pointer; width: fit-content; }
+.song-typing p { margin: 6px 0 0; }
+.song-typing code {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  white-space: nowrap;
+}
 .song-pick { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 #song-list { width: 100%; }
 .song-card { margin-top: 14px; }

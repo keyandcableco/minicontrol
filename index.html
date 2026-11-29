@@ -381,11 +381,16 @@ sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</code></pre>
         <button type="button" class="settings-close always-on" popovertarget="song-sheet" popovertargetaction="hide" aria-label="close the songs"><span class="glyph">✕</span></button>
       </div>
       <div class="song-body">
-        <textarea id="song-paste" class="always-on" rows="2" placeholder="paste an iReal Pro link or playlist here" aria-label="an iReal Pro link or playlist" spellcheck="false" autocomplete="off"></textarea>
+        <textarea id="song-paste" class="always-on" rows="3" placeholder="paste an iReal Pro link or a ChordPro song, or type chords:  | C | Am | F G |" aria-label="an iReal Pro link or playlist, a ChordPro song or chord sheet, or chords typed between bar lines" spellcheck="false" autocomplete="off"></textarea>
         <div class="song-in-row">
-          <label class="kit-pick-btn" title="iReal Pro's HTML export of a song or a playlist">open a file <input type="file" id="song-file" class="always-on" accept=".html,.htm,.txt,text/html,text/plain"></label>
-          <span class="song-hint">or drop the file here. In iReal Pro: share, then the chord chart's HTML, or copy the link from a forum post.</span>
+          <label class="kit-pick-btn" title="iReal Pro's HTML export of a song or a playlist, a ChordPro file, or a chord sheet as text">open a file <input type="file" id="song-file" class="always-on" accept=".html,.htm,.txt,.cho,.chopro,.chordpro,.crd,.pro,text/html,text/plain"></label>
+          <span class="song-hint">or drop it here: iReal Pro's HTML export or a link from its forums, a ChordPro song, or a chord sheet.</span>
         </div>
+        <details class="song-typing">
+          <summary>typing chords</summary>
+          <p class="settings-hint">A bar between | and |: <code>| C | Am | F G |</code>. A bar's chords share it, the first the longer when they don't divide it. A dot holds a beat: <code>| C . . G7 |</code>. <code>%</code> is the bar before again; <code>|: C | F :| x3</code> repeats, and <code>|1</code> and <code>|2</code> are its endings. <code>3/4</code> or <code>120 bpm</code> can stand among the bars, and a line like <code>Chorus:</code> names a part. Chords are written as usual: Cmaj7, Am7, F#m7b5, Bb/D, Dsus4, C6/9, Ebdim7, E7#9, N.C.</p>
+          <p class="settings-hint">A chord sheet or ChordPro song gives its chords no beats, so each is a bar: type bars to set them.</p>
+        </details>
         <div id="song-pick" class="song-pick" hidden>
           <p id="song-list-name" class="song-about"></p>
           <input type="search" id="song-find" class="always-on" placeholder="find a song" aria-label="find a song" autocomplete="off">

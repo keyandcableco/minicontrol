@@ -486,6 +486,15 @@ function barChords(bar, shape) {
   const n = bar.cells.length;
   const at = [];
   bar.cells.forEach((c, k) => { if (c && c !== "x" && c !== "r") at.push(k); });
+  if (bar.exact) {   // a bar written out: its cells divide it evenly
+    const out = [];
+    for (const k of at) {
+      const pos = Math.round(k * shape.eighths / n);
+      if (out.length && pos <= out[out.length - 1].at) out[out.length - 1].cell = bar.cells[k];
+      else if (pos < shape.eighths) out.push({at: pos, cell: bar.cells[k]});
+    }
+    return out;
+  }
   const byBeat = n === shape.beats || (n > shape.beats && at.every(k => k < shape.beats));
   const out = [];
   for (const k of at) {
@@ -500,10 +509,11 @@ function barChords(bar, shape) {
 
 // A song as one chorus: {bars: [{chart (its bar in the chart), start and eighths (in chord memory's
 // eighths), chords: [{at, cell}], section, ending}], total, meter (393's value, from its first bar), changes
-// (whether its time signature changes), codaBars (a last chorus's coda left out, its bars)}
+// (whether its time signature changes), codaBars (a last chorus's coda left out, its bars)}. A song typed
+// or written out (readWrittenSong) brings its bars already in the order they're played.
 function chorusOf(song) {
-  const bars = parseChart(song.chart);
-  const order = playOrder(bars);
+  const bars = song.bars || parseChart(song.chart);
+  const order = song.bars ? Object.assign(bars.map((_, k) => k), {codaLeftOut: -1}) : playOrder(bars);
   const out = [];
   let start = 0;
   for (const k of order) {
@@ -623,9 +633,432 @@ function endingBar(chorus, changes, keyPc) {
   return last;
 }
 
+// ---- chords written out: typed bars, ChordPro, chord lines ---------------------------------------------
+// A song typed or pasted as chords rather than as an iReal link, read into bars the rest of this file takes
+// as a chart's (parseChart's shape, the chords in iReal's spelling): {title, composer, style "", key, bpm,
+// repeats 0, feel, bars, onePass, source ("chordpro", "bars" or "lines"), notes}. Three ways in, told
+// apart by what is there:
+//   ChordPro (https://www.chordpro.org): lyrics with [chords] in them, and {directives}. Its title, artist,
+//     key, time, tempo, capo and transpose are read; verse, chorus and bridge sections, and {chorus} (the
+//     chorus again); a {start_of_grid} as bars and beats. Lyrics have no timing, so a chord in them is a
+//     bar. Tabs, ABC, Lilypond and other embedded blocks are skipped, and [*annotations].
+//   bars typed with | between them: | C | Am | F G |. A bar's chords share it, the first ones the longer
+//     where they don't divide it (C G Am in 4/4: two beats, one, one); . or / holds a beat (| C . . G7 |);
+//     % is the bar before again, %% the two before; |: :| repeats, x3 after it three times, |1 and |2 its
+//     endings; N.C. holds the chord before; 3/4 (any time signature) and 120 bpm can stand among them.
+//   chord lines, as chord sheets put them over the lyrics: each chord a bar, x2 after a line its bars
+//     twice; lyrics aren't chords, and a line like "Verse 1:" or [Chorus] starts a part.
+// A blank line or a part's name starts a part. onePass is each different part once, in order (the same
+// chords again are the same part), for a song longer than chord memory holds.
+
+// the qualities people write after a root, in iReal's spelling. Brackets are dropped first (m(maj7),
+// 7(b9), (add9)); ♯ and ♭ are # and b, Δ is iReal's ^, ø its h, ° its o.
+const WRITTEN = {
+  "": "", "maj": "", "M": "", "major": "", "m": "-", "min": "-", "mi": "-", "-": "-", "minor": "-",
+  "7": "7", "dom7": "7", "9": "9", "11": "11", "13": "13", "6": "6", "maj6": "6", "M6": "6", "69": "69", "6add9": "69",
+  "maj7": "^7", "M7": "^7", "Maj7": "^7", "ma7": "^7", "j7": "^7", "^": "^7", "^7": "^7", "major7": "^7",
+  "maj9": "^9", "M9": "^9", "Maj9": "^9", "^9": "^9", "maj13": "^13", "M13": "^13", "^13": "^13",
+  "maj7#11": "^7#11", "^7#11": "^7#11", "maj9#11": "^9#11", "maj7#5": "^7#5", "maj7b5": "maj7b5",
+  "m7": "-7", "min7": "-7", "mi7": "-7", "-7": "-7", "m9": "-9", "min9": "-9", "-9": "-9", "m11": "-11", "min11": "-11",
+  "-11": "-11", "m13": "min13", "min13": "min13", "m6": "-6", "min6": "-6", "-6": "-6", "m69": "-69", "-69": "-69",
+  "mmaj7": "-^7", "mM7": "-^7", "mMaj7": "-^7", "minmaj7": "-^7", "-maj7": "-^7", "-^7": "-^7", "m^7": "-^7", "mmaj9": "-^9",
+  "-^9": "-^9", "m7b5": "h7", "min7b5": "h7", "m7-5": "h7", "-7b5": "h7", "h7": "h7", "m9b5": "h9", "h9": "h9",
+  "dim": "o", "dim7": "o7", "o7": "o7",
+  "aug": "+", "+": "+", "#5": "+", "+5": "+", "aug7": "7#5", "+7": "7#5", "7+": "7#5", "7#5": "7#5", "7+5": "7#5", "7aug": "7#5",
+  "7b9": "7b9", "7#9": "7#9", "7#11": "7#11", "7b5": "7b5", "7-5": "7b5", "7b13": "7b13", "7alt": "7alt", "alt": "7alt",
+  "9#11": "9#11", "9b5": "9b5", "13#11": "13#11", "13b9": "13b9", "13#9": "13#9", "7b9b13": "7b9b13", "7#9#5": "7#9#5",
+  "7#9b5": "7#9b5", "7b9#5": "7b9#5", "7b9#11": "7b9#11",
+  "sus": "sus", "sus4": "sus", "4": "sus", "sus2": "sus2", "2": "2", "add9": "add9", "add2": "add9", "5": "5",
+  "7sus": "7sus", "7sus4": "7sus", "9sus": "9sus", "9sus4": "9sus", "13sus": "13sus", "13sus4": "13sus", "7b9sus": "7b9sus",
+};
+// A written quality in iReal's spelling, or null when it isn't one (the rest of "Bad", "Chorus", "Ah",
+// "Go"): an h or o alone is a chord only as ø or °, and one off the list (m7b9, maj7#9) needs a number in it
+function writtenQuality(raw) {
+  const q = raw.replace(/[()]/g, "").replace(/♯/g, "#").replace(/♭/g, "b").replace(/Δ/g, "^").replace(/ø/g, "h").replace(/°/g, "o");
+  if (q in WRITTEN) return WRITTEN[q];
+  if (q === "h" || q === "o") return /[ø°]/.test(raw) ? (q === "h" ? "h7" : "o") : null;
+  if (!/\d/.test(q) || !/^(?:maj|min|dim|aug|sus|add|alt|m|M|[0-9#b+\-^ho])*$/.test(q)) return null;
+  // iReal's spelling of its start, typeOf's guess for the rest
+  return q.replace(/^(?:min|mi(?!n)|m(?!aj))/, "-").replace(/^M(?=\d)/, "^").replace(/maj/g, "^").replace(/dim/, "o").replace(/aug/, "+");
+}
+const readAccidental = a => /[#♯]/.test(a) ? 1 : /[b♭]/.test(a) ? -1 : 0;
+// A chord as people write it (C, Am7, F#m7b5, Bb/D, Dsus4, C6/9, Ebdim7, E7(#9), Bø7, CΔ7) as a chart's
+// {root, quality, bass}; "n" for N.C.; null when the word isn't a chord
+function readWritten(word) {
+  const t = String(word).trim().replace(/6\/9/g, "69");
+  if (/^n\.?c\.?$/i.test(t)) return "n";
+  const m = /^([A-G])([#b♯♭]?)(.*)$/.exec(t);
+  if (!m) return null;
+  let rest = m[3], bass = null;
+  const slash = /\/([A-G])([#b♯♭]?)$/.exec(rest);
+  if (slash) {
+    bass = {letter: slash[1], acc: readAccidental(slash[2])};
+    rest = rest.slice(0, slash.index);
+  }
+  const quality = writtenQuality(rest);
+  return quality == null ? null : {root: {letter: m[1], acc: readAccidental(m[2])}, quality, bass};
+}
+const isChord = c => !!c && typeof c === "object";
+// a key as written beside a song (G, Em, F#m, Bb, C minor) in iReal's spelling (A-), or "" (a mode's name,
+// A mixolydian, is its letter's major)
+function writtenKey(text) {
+  const m = /^\s*([A-Ga-g])([#b♯♭]?)\s*(m(?![a-z])|min(?![a-z])|[Mm]inor|-)?/.exec(String(text || ""));
+  if (!m) return "";
+  return m[1].toUpperCase() + (readAccidental(m[2]) === 1 ? "#" : readAccidental(m[2]) === -1 ? "b" : "") + (m[3] ? "-" : "");
+}
+const keyText = key => key.letter + (key.acc === 1 ? "#" : key.acc === -1 ? "b" : "") + (key.minor ? "-" : "");
+// a time signature as written (3/4, 6/8)
+function writtenTime(text) {
+  const m = /^\s*(\d{1,2})\s*\/\s*(\d{1,2})\s*$/.exec(String(text || ""));
+  return m && [2, 4, 8].includes(parseInt(m[2])) && parseInt(m[1]) >= 1 ? [parseInt(m[1]), parseInt(m[2])] : null;
+}
+// A line that starts with a part's name, and what follows it on the line: "Verse 1:", "[Chorus]", "(Bridge)",
+// "Intro: C G Am F", "Chorus | C | G |", or a chart's section letter in brackets, "[A] | C | Dm |". {name,
+// rest}, or null. Whether it is a part's name or a lyric that starts like one ("Break my heart") is the
+// caller's to say, by what the rest is.
+const PART_WORDS = /^(intro|verse|chorus|pre-?chorus|bridge|outro|solo|instrumental|interlude|refrain|coda|tag|ending|break|riff|hook)\b/i;
+function partOf(line) {
+  const t = line.trim();
+  const named = name => /^[A-H]\d?$/.test(name) ? name : name.toLowerCase();
+  let m = /^[[(]\s*([^\])]{1,24}?)\s*[\])]\s*:?\s*(.*)$/.exec(t);
+  if (m && (PART_WORDS.test(m[1]) || /^[A-H]\d?$/.test(m[1]))) return {name: named(m[1]), rest: m[2]};
+  m = /^(.{1,24}?)\s*:\s*(.*)$/.exec(t);
+  if (m && PART_WORDS.test(m[1])) return {name: named(m[1]), rest: m[2]};
+  if (PART_WORDS.test(t)) {
+    const name = /^\S+(?:\s+\d+)?/.exec(t)[0];
+    return {name: named(name), rest: t.slice(name.length)};
+  }
+  return null;
+}
+// a part's name alone on a line (a ChordPro comment, {c: Chorus}), or ""
+function partName(line) {
+  const part = partOf(line);
+  return part && !part.rest.trim() ? part.name : "";
+}
+
+// Parts being filled with bars, every bar so far in order (for %), the time signature as it stands, and a
+// repeat being read
+function partsOf() {
+  const parts = [], played = [];
+  let part = null;
+  const p = {
+    time: [4, 4], parts, played, rep: {start: 0, volta: -1},
+    start(label) { part = {label: label || "", bars: []}; parts.push(part); p.rep = {start: 0, volta: -1}; },
+    end() { part = null; },
+    get bars() { if (!part) p.start(""); return part.bars; },
+    // a bar: its cells divide it evenly (exact), as written or as placeCells laid them out
+    add(cells, time) {
+      const bars = p.bars, bar = {cells, time: time || p.time, exact: true};
+      if (!bars.length && part.label) bar.section = part.label;
+      bars.push(bar);
+      played.push(bar);
+      return bar;
+    },
+    // copies of bars already there (a repeat, %, a chorus again), each its own bar
+    again(list) { for (const b of list) p.add(b.cells.slice(), b.time); },
+  };
+  return p;
+}
+
+// A bar's cells from what was written in it, dividing it evenly. With . or / in it, a cell is a beat as
+// written, and chords sharing one (C~G, an array here) split it; with chords alone, they share the bar's
+// beats, the first ones the longer (C G Am in 4/4: two, one, one), or its eighths when there are more chords
+// than beats.
+function placeCells(words, time) {
+  const holds = w => w === "." || w === "/";
+  if (words.some(holds)) {
+    const split = Math.max(1, ...words.map(w => Array.isArray(w) ? w.length : 1));
+    return words.flatMap(w => {
+      const cell = Array(split).fill(null);
+      if (Array.isArray(w)) w.forEach((c, k) => { cell[Math.floor(k * split / w.length)] = c; });
+      else if (!holds(w)) cell[0] = w;
+      return cell;
+    });
+  }
+  words = words.flat();
+  const shape = barShape(time), n = words.length;
+  const slots = n <= shape.beats ? shape.beats : n <= 2 * shape.beats ? 2 * shape.beats : n;
+  const cells = Array(slots).fill(null);
+  if (n <= shape.beats) {
+    const base = Math.floor(slots / n), extra = slots % n;
+    let at = 0;
+    words.forEach((w, k) => { cells[at] = w; at += base + (k < extra ? 1 : 0); });
+  } else words.forEach((w, k) => { cells[Math.round(k * slots / n)] = w; });
+  return cells;
+}
+
+// A count of times written after a repeat or a line: x3, ×3, 3x, (x3)
+const timesWord = w => { const m = /^\(?(?:[x×]\s*(\d+)|(\d+)\s*[x×])\)?$/i.exec(w); return m ? parseInt(m[1] || m[2]) : 0; };
+
+// The bar line symbols of a line of bars, and the words between them: | || |. |: :| :|: |1 :|2
+function barTokens(line) {
+  const out = [];
+  let word = "";
+  const flush = () => { if (word) out.push(word); word = ""; };
+  for (let i = 0; i < line.length;) {
+    const c = line[i];
+    if (c === "|" || (c === ":" && line[i + 1] === "|")) {
+      flush();
+      let j = c === ":" ? i + 2 : i + 1;
+      if (line[j] === "|" || line[j] === ".") j++;
+      if (line[j] === ":") j++;
+      const ending = /^\d+(?![\d/])\.?>?/.exec(line.slice(j));   // |1, :|2, but not |3/4's 3
+      if (ending) j += ending[0].length;
+      out.push({bar: line.slice(i, j)});
+      i = j;
+    } else if (/\s/.test(c)) { flush(); i++; } else { word += c; i++; }
+  }
+  flush();
+  return out;
+}
+
+// A line of bars into the part: chords, . and /, % and %%, N.C., repeats and their endings, a time
+// signature. margins: ChordPro's grid, where what stands before the first bar line or after the last is a
+// note in the margin; typed, it is a bar. Returns how many bars it added.
+function readBars(line, p, margins) {
+  const tokens = barTokens(line);
+  const lines = tokens.map((t, k) => t.bar ? k : -1).filter(k => k >= 0);
+  if (!lines.length) return 0;
+  const from = margins ? lines[0] : 0, to = margins ? lines[lines.length - 1] + 1 : tokens.length;
+  const before = p.bars.length;
+  let words = [], swallow = false;
+  const holds = x => x === "." || x === "/";
+  const close = () => {
+    let w = words;
+    words = [];
+    if (!w.length) return;
+    // % or %% alone, or with only held beats after it (a grid's "% . . ."): the bar, or two, before again
+    if ((w[0] === "%" || w[0] === "%%") && w.slice(1).every(holds)) {
+      const two = w[0] === "%%";
+      if (p.played.length >= (two ? 2 : 1)) p.again(p.played.slice(two ? -2 : -1));
+      swallow = two;
+      return;
+    }
+    w = w.filter(x => x !== "%" && x !== "%%");   // a % shares a bar with nothing
+    if (!w.length) return;
+    if (swallow && w.every(holds)) { swallow = false; return; }   // %%'s second bar
+    swallow = false;
+    p.add(placeCells(w, p.time));
+  };
+  for (let k = from; k < to; k++) {
+    const t = tokens[k];
+    if (t.bar) {
+      close();
+      const end = /^:/.test(t.bar), start = /:$/.test(t.bar), ending = parseInt((/\d+/.exec(t.bar) || [0])[0]);
+      if (end) {
+        const next = tokens[k + 1], times = next && !next.bar ? timesWord(next) : 0;
+        if (times) k++;
+        const bars = p.bars, upto = p.rep.volta >= 0 ? p.rep.volta : bars.length;
+        const body = bars.slice(p.rep.start, upto);
+        for (let n = 1; n < Math.max(2, times); n++) p.again(body);
+        p.rep = {start: bars.length, volta: -1};
+      }
+      if (start) p.rep = {start: p.bars.length, volta: -1};
+      if (ending === 1) p.rep.volta = p.bars.length;
+      continue;
+    }
+    const time = writtenTime(t);
+    if (time) { close(); p.time = time; continue; }
+    if (timesWord(t) && k === to - 1 && !margins) {   // x2 at the end of a typed line: its bars again
+      close();
+      const added = p.bars.slice(before);
+      for (let n = 1; n < timesWord(t); n++) p.again(added);
+      continue;
+    }
+    if (t === "." || t === "/" || t === "%" || t === "%%") { words.push(t); continue; }
+    if (t.includes("~")) {   // chords sharing a cell
+      const together = t.split("~").map(readWritten).filter(Boolean);
+      if (together.length) words.push(together.length === 1 ? together[0] : together);
+      continue;
+    }
+    const ch = readWritten(t);
+    if (ch) words.push(ch);
+  }
+  close();
+  return p.bars.length - before;
+}
+
+// A song's details found in plain text: Title:, Artist: or By: (with the colon, so "By the river" stays a
+// lyric), Key: G, Capo: 2 (or "2nd fret", or none), Tempo: 120, Time: 3/4; false for a line that isn't one
+function plainMeta(line, meta) {
+  const m = /^\s*(title|artist|by|key|capo|tempo|bpm|time)\b\s*([:=])?\s*(.+?)\s*$/i.exec(line);
+  if (!m) return false;
+  const what = m[1].toLowerCase(), value = m[3];
+  if (["title", "artist", "by"].includes(what) && !m[2]) return false;
+  if (what === "title") meta.title = meta.title || value;
+  else if (what === "artist" || what === "by") meta.composer = meta.composer || value;
+  else if (what === "key") { if (!writtenKey(value)) return false; meta.key = meta.key || writtenKey(value); }
+  else if (what === "capo") {
+    const n = /^(\d+)/.exec(value);
+    if (n) meta.capo = parseInt(n[1]);
+    else if (/^(no|none)\b/i.test(value)) meta.capo = 0;
+    else return false;
+  } else if (what === "tempo" || what === "bpm") { const n = parseInt(value); if (!(n > 0)) return false; meta.tempo = meta.tempo || n; }
+  else { const t = writtenTime(value); if (!t) return false; meta.time = t; }
+  return true;
+}
+
+// ChordPro: directives, sections, grids, and chords in the lyrics (a bar each)
+function readChordPro(text) {
+  const p = partsOf(), meta = {}, notes = [];
+  let skip = null, grid = false, section = false, chorus = null, lyricChords = 0;
+  // a section's name: its label="...", or the words after the directive (after a grid's shape, 4x4)
+  const label = (value, fallback) => {
+    const a = /label\s*=\s*(["'])(.*?)\1/i.exec(value);
+    if (a) return a[2].trim().toLowerCase() || fallback;
+    const rest = value.replace(/\w+\s*=\s*(["']).*?\1/g, "").replace(/^\d+(?:\+\d+)?(?:x\d+)?(?:\+\d+)?\s*/, "").trim();
+    return rest.toLowerCase() || fallback;
+  };
+  const directive = (name, value) => {
+    name = {t: "title", st: "subtitle", c: "comment", ci: "comment", cb: "comment", comment_italic: "comment",
+      comment_box: "comment", highlight: "comment", soc: "start_of_chorus", eoc: "end_of_chorus", sov: "start_of_verse",
+      eov: "end_of_verse", sob: "start_of_bridge", eob: "end_of_bridge", sot: "start_of_tab", eot: "end_of_tab",
+      sog: "start_of_grid", eog: "end_of_grid"}[name] || name;
+    if (name === "meta") { const m = /^(\S+)\s+(.*)$/.exec(value); if (m) directive(m[1].toLowerCase(), m[2]); return; }
+    if (name === "title") meta.title = meta.title || value;
+    else if (name === "artist" || name === "composer") meta.artist = meta.artist || value;
+    else if (name === "subtitle") meta.subtitle = meta.subtitle || value;
+    else if (name === "key") meta.key = meta.key || writtenKey(value);
+    else if (name === "time") { const t = writtenTime(value); if (t) { p.time = t; meta.time = meta.time || t; } }
+    else if (name === "tempo") meta.tempo = meta.tempo || parseInt(value) || 0;
+    else if (name === "capo") meta.capo = parseInt(value) || 0;
+    else if (name === "transpose") meta.transpose = meta.transpose ?? (parseInt(value) || 0);
+    else if (name === "comment") { const part = partName(value); if (part) p.start(part); }
+    else if (name === "chorus") {
+      if (!chorus || !chorus.length) return;
+      p.start(label(value, "chorus"));
+      p.again(chorus);
+      p.end();
+    } else if (/^start_of_/.test(name)) {
+      const what = name.slice(9);
+      if (["tab", "abc", "ly", "svg", "textblock"].includes(what)) {   // not chords: skipped to its end
+        skip = new RegExp(`^\\{\\s*(?:end_of_${what}${what === "tab" ? "|eot" : ""})\\s*\\}$`, "i");
+        return;
+      }
+      if (what === "grid") grid = true;
+      section = true;
+      p.start(label(value, what === "grid" ? "" : what));
+    } else if (/^end_of_/.test(name)) {
+      if (name === "end_of_grid") grid = false;
+      if (name === "end_of_chorus" && p.parts.length) chorus = p.parts[p.parts.length - 1].bars;
+      section = false;
+      p.end();
+    }
+  };
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (skip) { if (skip.test(line)) skip = null; continue; }
+    if (line.startsWith("#")) continue;
+    const d = /^\{\s*([A-Za-z_]+)\s*(?::\s*(.*?)|\s+(.*?))?\s*\}$/.exec(line);
+    if (d) { directive(d[1].toLowerCase(), (d[2] ?? d[3] ?? "").trim()); continue; }
+    if (!line) { if (!section && p.parts.length) p.end(); continue; }   // a blank line ends a part, not a section
+    if (grid) { readBars(line, p, true); continue; }
+    for (const m of line.matchAll(/\[([^\]]*)\]/g)) {
+      const c = m[1].trim();
+      if (!c || c.startsWith("*")) continue;
+      const chord = readWritten(c);
+      if (chord) { p.add([chord]); lyricChords++; }
+    }
+  }
+  if (lyricChords) notes.push("ChordPro gives the chords in the lyrics no timing, so each one is a bar here: a {start_of_grid} in the file, or bars typed with |, set beats.");
+  meta.composer = meta.artist || meta.subtitle || "";   // the artist, before a subtitle
+  return writtenSong(p.parts, meta, "chordpro", notes);
+}
+
+// a line of chords and nothing else (bar the marks a chord line can have: %, x2, a time signature)
+const chordish = w => readWritten(w) || w === "%" || writtenTime(w) || timesWord(w);
+const chordLine = text => { const words = text.trim().split(/\s+/); return words.every(chordish) && words.some(w => readWritten(w)); };
+
+// Chords not in ChordPro: lines of bars typed with |, or chord lines over lyrics (a chord a bar)
+function readChordLines(text) {
+  const p = partsOf(), meta = {}, notes = [];
+  let source = "", sawChord = false;
+  for (const raw of text.split("\n")) {
+    let line = raw.replace(/\t/g, " ").trimEnd();
+    if (!line.trim()) { if (p.parts.length) p.end(); continue; }
+    if (/^\s*no capo\s*$/i.test(line)) continue;
+    const time = writtenTime(line);
+    if (time) { p.time = time; continue; }
+    const tempo = /(\d{2,3})\s*bpm\b/i.exec(line);
+    if (tempo && line.replace(tempo[0], "").trim() === "") { meta.tempo = meta.tempo || parseInt(tempo[1]); continue; }
+    if (plainMeta(line, meta)) { if (meta.time) p.time = meta.time; continue; }
+    // a part's name: alone (x2 after it is the player's), or before its chords; before lyrics it's a lyric
+    const part = partOf(line);
+    if (part) {
+      const rest = part.rest.trim();
+      if (!rest || timesWord(rest)) { p.start(part.name); continue; }
+      if (rest.includes("|") || chordLine(rest)) { p.start(part.name); line = rest; }
+    }
+    if (line.includes("|")) {
+      const bare = tempo ? line.replace(tempo[0], " ") : line;
+      if (tempo) meta.tempo = meta.tempo || parseInt(tempo[1]);
+      if (readBars(bare, p, false)) { source = source || "bars"; sawChord = true; }
+      continue;
+    }
+    if (chordLine(line)) {
+      const words = line.trim().split(/\s+/), before = p.bars.length;
+      for (const w of words) {
+        const t = writtenTime(w);
+        if (t) { p.time = t; continue; }
+        if (timesWord(w)) { const added = p.bars.slice(before); for (let n = 1; n < timesWord(w); n++) p.again(added); continue; }
+        if (w === "%") { if (p.played.length) p.again(p.played.slice(-1)); continue; }
+        p.add([readWritten(w)]);
+      }
+      source = source || "lines";
+      sawChord = true;
+      continue;
+    }
+    if (!sawChord && !meta.title && line.trim().length <= 60 && !/[[\]{}]/.test(line)) meta.title = line.trim();   // the first words above the chords
+  }
+  if (source === "lines") notes.push("A chord sheet gives its chords no timing, so each one is a bar here: type bars with | to set beats.");
+  return writtenSong(p.parts, meta, source || "bars", notes);
+}
+
+// The song from its parts: the key (as written, or the first chord's), the chords as they sound with a
+// capo or transpose, the feel its time signature suggests, and each different part once for onePass
+function writtenSong(parts, meta, source, notes) {
+  const kept = parts.filter(part => part.bars.length);
+  const bars = kept.flatMap(part => part.bars);
+  const first = bars.flatMap(bar => bar.cells).find(isChord);
+  if (!first) return null;
+  let key = readKey(meta.key || keyText({...first.root, minor: /^(-|min)/.test(first.quality)}));
+  const shift = (meta.capo || 0) + (meta.transpose || 0);
+  if (mod12(shift)) {
+    const to = keyOn(key.minor, key.pc + shift);
+    const move = note => moveNote(note, key, to);
+    for (const bar of bars) bar.cells = bar.cells.map(c => isChord(c) ? {...c, root: move(c.root), bass: c.bass && move(c.bass)} : c);
+    notes.push(meta.capo ? `Capo ${meta.capo}: the chords as they sound, ${meta.capo} semitone${meta.capo === 1 ? "" : "s"} up, in ${keyName(to)}.`
+      : `Transposed ${shift} semitone${Math.abs(shift) === 1 ? "" : "s"}, as the file says.`);
+    key = to;
+  }
+  const seen = new Set(), once = [];
+  for (const part of kept) {
+    const chords = JSON.stringify(part.bars.map(bar => bar.cells.map(c => isChord(c) ? chordName(c.root, c.quality, c.bass) : c)));
+    if (!seen.has(chords)) { seen.add(chords); once.push(part); }
+  }
+  const time = bars[0].time;
+  const feel = time[0] === 3 && time[1] === 4 ? "waltz" : time[1] === 8 && time[0] % 3 === 0 ? "six eight" : "pop";
+  return {title: meta.title || "", composer: meta.composer || "", style: "", compStyle: "", key: keyText(key), bpm: meta.tempo || 0,
+    repeats: 0, feel, bars, onePass: once.length < kept.length ? once.flatMap(part => part.bars) : null, source, notes};
+}
+
+// What kind of text this is: ChordPro (a {directive}, or a [chord] in a line of lyrics), or chords written
+// out (where [A] before bars is a chart's section letter, not a chord). Ultimate Guitar's [ch] and [tab]
+// marks come off first.
+function readWrittenSong(text) {
+  const t = String(text || "").replace(/\r/g, "").replace(/\[\/?(?:ch|tab)\]/g, "");
+  const lyricChord = line => {
+    if (!(line.match(/\[[^\]\n]{1,16}\]/g) || []).some(b => isChord(readWritten(b.slice(1, -1))))) return false;
+    return line.replace(/\[[^\]\n]*\]/g, " ").split(/\s+/).some(w => /[a-z]/i.test(w) && !chordish(w));
+  };
+  const chordPro = /^\s*\{\s*[A-Za-z_]+/m.test(t) || t.split("\n").some(lyricChord);
+  return chordPro ? readChordPro(t) : readChordLines(t);
+}
+
 // ---- the feel: the minichord's style for an iReal style ------------------------------------------------
 // Each: rhythm style (274), drum groove (335), shuffle (190, in hundredths: 133 is a triplet swing) and a
-// tempo for a chart that gives none
+// tempo for a chart that gives none. A song written out has no style: pop, a waltz in 3/4, or 6/8 (a
+// compound metre: its beats with a triplet groove, as time signature 393 has it).
 const FEELS = [
   {id: "swing", name: "swing", style: 4, groove: 9, shuffle: 133, bpm: 140},
   {id: "ballad", name: "ballad", style: 11, groove: 4, shuffle: 120, bpm: 70},
@@ -647,6 +1080,7 @@ const FEELS = [
   {id: "folk", name: "folk", style: 6, groove: 14, shuffle: 100, bpm: 100},
   {id: "habanera", name: "tango, habanera", style: 14, groove: 16, shuffle: 100, bpm: 100},
   {id: "march", name: "march", style: 3, groove: 11, shuffle: 100, bpm: 110},
+  {id: "six eight", name: "6/8", style: 9, groove: 15, shuffle: 133, bpm: 60},
 ];
 // an iReal style (its name and its comp style) to a feel, by its words; iReal's own default is swing
 const FEEL_WORDS = [
@@ -732,15 +1166,21 @@ function parseReply(msg) {
 
 // ---- a song, ready to send -------------------------------------------------------------------------
 // Everything the sheet shows and sends for a song played with these choices: {chorus, map, from, key, sig,
-// settings, endBar}. choices: {key (a pitch class, the key to play it in), feel, bpm, drums, countIn, step}.
+// shortened, settings, endBar}. choices: {key (a pitch class, the key to play it in), feel, bpm, drums,
+// countIn, step}. A song written out that is too long for chord memory is played with each different part
+// once (shortened), when that fits.
 function planSong(song, choices) {
   const from = readKey(song.key);
   const key = choices.key == null || choices.key === from.pc ? from : keyOn(from.minor, choices.key);
   const sig = signatureOf(key);
-  const chorus = chorusOf(song);
-  const map = mapChorus(chorus, {from, key, sig, step: choices.step || 1});
+  const how = {from, key, sig, step: choices.step || 1};
+  let chorus = chorusOf(song), map = mapChorus(chorus, how), shortened = false;
+  if (!map.ok && song.onePass) {
+    const once = chorusOf({...song, bars: song.onePass}), onceMap = mapChorus(once, how);
+    if (onceMap.ok) { chorus = once; map = onceMap; shortened = true; }
+  }
   if (map.ok && !chorus.bars.length) { map.ok = false; map.why = "This chart has no bars to play."; }
-  return {chorus, map, from, key, sig,
+  return {chorus, map, from, key, sig, shortened,
     settings: songSettings({feel: choices.feel, bpm: choices.bpm, meter: chorus.meter, sig, drums: choices.drums, countIn: choices.countIn}),
     endBar: chorus.bars.length ? endingBar(chorus, map.changes, key.pc) : 0};
 }
@@ -750,6 +1190,8 @@ const api = {
   unscramble, scramble, expand, findLinks, readSongs, readKey, keyOn, keyName, moveNote, typeOf, prettyQuality, chordName,
   chordAt, parseChart, playOrder, barShape, barChords, chorusOf, columnPcs, signatureOf, place, mapChorus, endingBar,
   feelOf, feelById, tempoOf, songSettings, crc32, n5, writeMessage, readMessage, infoMessage, parseReply, planSong,
+  readWritten, writtenQuality, writtenKey, writtenTime, partName, placeCells, barTokens, readBars, readChordPro, readChordLines,
+  readWrittenSong,
 };
 if (typeof module !== "undefined" && module.exports) module.exports = api;
 root.userSongs = api;
@@ -801,10 +1243,31 @@ function setLive(address, value) {
 }
 
 // ---- reading what the player gives -------------------------------------------------------------------
+// An iReal Pro link or playlist; or else chords written out (ChordPro, typed bars, chord lines), read again
+// as they're typed: the same song typed on keeps its feel, tempo and the rest, and its key moved as it was
 function readText(text, from) {
   const got = readSongs(text);
   if (!got.songs.length) {
-    if (String(text || "").trim()) say(`No iReal Pro chart in ${from}: it needs a link starting irealb:// or irealbook://.`);
+    const song = readWrittenSong(text);
+    if (!song) {
+      if (String(text || "").trim()) say(`No chords in ${from}: paste an iReal Pro link or a ChordPro song, or type chords between bar lines, | C | Am | F G |.`);
+      return;
+    }
+    const before = state.songs.length === 1 && state.songs[0].bars && state.chosen === 0 ? state.songs[0] : null;
+    state.songs = [song];
+    state.name = "";
+    $("song-pick").hidden = true;
+    say("");
+    if (before && state.choices && before.title === song.title && before.source === song.source) {
+      const c = state.choices;
+      c.key = mod12(readKey(song.key).pc + c.key - readKey(before.key).pc);
+      // a time signature or tempo typed changes the feel or tempo, unless the player chose another
+      const oldFeel = before.feel || feelOf(before), newFeel = song.feel || feelOf(song);
+      if (newFeel !== oldFeel && c.feel === oldFeel) c.feel = newFeel;
+      if (song.bpm !== before.bpm && (song.bpm || c.bpm === tempoOf(before, oldFeel))) c.bpm = tempoOf(song, c.feel);
+      showSong(song);
+      replan();
+    } else choose(0);
     return;
   }
   state.songs = got.songs;
@@ -846,14 +1309,20 @@ function choose(k) {
   const song = state.songs[k];
   if (!song) return;
   state.chosen = k;
-  const feel = feelOf(song);
+  const feel = song.feel || feelOf(song);
   state.choices = {key: readKey(song.key).pc, feel, bpm: tempoOf(song, feel), choruses: song.repeats > 0 ? Math.min(99, song.repeats) : 3,
     countIn: true, drums: true};
-  $("song-card").hidden = false;
-  $("song-name").textContent = song.title || "untitled";
-  $("song-about").textContent = [song.composer, song.style, song.key && `in ${keyName(readKey(song.key))}`].filter(Boolean).join(", ");
-  fillChoices(song);
+  showSong(song);
   replan();
+}
+
+// the card's head: the song's name, who wrote it, where it came from and its key, and the choices
+function showSong(song) {
+  $("song-card").hidden = false;
+  $("song-name").textContent = song.title || (song.bars ? "your chords" : "untitled");
+  const kind = {chordpro: "ChordPro", bars: "typed bars", lines: "chord lines"}[song.source];
+  $("song-about").textContent = [song.composer, kind || song.style, song.key && `in ${keyName(readKey(song.key))}`].filter(Boolean).join(", ");
+  fillChoices(song);
 }
 
 function fillChoices(song) {
@@ -916,7 +1385,9 @@ function paintNotes() {
   const plan = state.plan, map = plan.map, out = [];
   const bars = plan.chorus.bars.length;
   out.push(`${bars} bar${bars === 1 ? "" : "s"} a chorus, ${map.entries.length} of chord memory's ${MAX_ENTRIES} chords.`);
+  if (plan.shortened) out.push("As written it has more chords than chord memory holds, so each different part is played once.");
   if (!map.ok) out.push(map.why + " Songs that long can't be played yet.");
+  for (const note of state.songs[state.chosen]?.notes || []) out.push(note);
   const listOf = pick => {
     const seen = new Map();
     for (const c of map.changes) {

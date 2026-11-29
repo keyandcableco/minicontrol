@@ -282,6 +282,93 @@ function testEndingAndFeel() {
   check(same(s, {35: 2, 187: 140, 190: 100, 274: 8, 334: 1, 335: 27, 341: 0, 393: 4}), "a song's settings: style, groove, drums, shuffle, tempo, meter, key signature, count-in");
 }
 
+// ---- chords written out: typed bars, chord lines, ChordPro ---------------------------------------------
+function written(text, choices = {}) {
+  const song = songs.readWrittenSong(text);
+  if (!song) return null;
+  const plan = songs.planSong(song, {feel: song.feel, bpm: 100, step: 1, ...choices});
+  const bars = plan.chorus.bars.map((b, i) => (b.section ? `[${b.section}] ` : "")
+    + (plan.map.changes.filter(c => c.bar === i).map(c => c.label + (c.at > b.start ? "@" + (c.at - b.start) : "")).join(" ") || "%"));
+  return {song, plan, bars: bars.join(" | ")};
+}
+function testWritten() {
+  const name = w => { const r = songs.readWritten(w); return r === null ? null : r === "n" ? "N.C." : songs.chordName(r.root, r.quality, r.bass); };
+  check(["Cmaj7", "Am7", "F#m7b5", "Bb/D", "C6/9", "Ebdim7", "E7(#9)", "Bø7", "CΔ7", "Cm(maj7)", "Csus2", "G13", "Abm9", "Dsus4", "Caug", "C+", "N.C."].map(name).join(" ")
+    === "Cmaj7 Am7 F♯ø7 B♭/D C6/9 E♭°7 E7♯9 Bø7 Cmaj7 Cm(maj7) Csus2 G13 A♭m9 Dsus C+ C+ N.C.", "chords as people write them, read into iReal's spelling");
+  check(["Bad", "Chorus", "Hello", "words", "12", "x"].every(w => songs.readWritten(w) === null), "words that aren't chords aren't read as chords");
+  check(songs.typeOf(songs.readWritten("Cm7b9").quality).type === 5 && songs.typeOf(songs.readWritten("Fmaj7#9").quality).type === 4,
+    "a chord off the list gets the nearest type: m7♭9 as m7, maj7♯9 as maj7");
+
+  // typed bars
+  let w = written("| C | Am | F G | C G Am |");
+  check(w.bars === "C | Am | F G@4 | C G@4 Am@6", "typed bars: a bar's chords share it, the first the longer (two beats, one, one)");
+  check(same(w.plan.map.entries, [[3, 1, 0, 8], [12, 2, 0, 8], [0, 1, 0, 4], [6, 1, 0, 4], [3, 1, 0, 4], [6, 1, 0, 2], [12, 2, 0, 2]]) && w.song.key === "C",
+    "typed bars as the WRITE's entries, in C (the first chord's key)");
+  check(written("| C . . G7 | C |").bars === "C G7@6 | C", "a dot holds a beat");
+  check(written("|: C | F :| x3 | G7 |").bars === "C | F | C | F | C | F | G7", "|: :| x3: three times");
+  check(written("|: C |1 F :|2 G |").bars === "C | F | C | G", "first and second endings");
+  check(written("| C | % | F | G7 | %% | |").bars === "C | C | F | G7 | F | G7", "% the bar before, %% the two before");
+  check(written("| C | F | x2").bars === "C | F | C | F", "x2 at the end of a line: its bars again");
+  w = written("3/4 | C | G7 | C |\n90 bpm");
+  check(w.bars === "C | G7 | C" && w.plan.chorus.meter === 3 && w.song.feel === "waltz" && w.song.bpm === 90, "3/4 and 90 bpm among the bars: a waltz at 90");
+  check(written("| C | N.C. | F |").plan.map.changes[1].nc, "N.C. typed");
+  check(written("| C D E F G A B C |").bars === "C D@1 E@2 F@3 G@4 A@5 B@6 C@7", "more chords than beats: an eighth each");
+  check(written("| Am |\n| Am/G |").plan.map.entries[1][2] === (2 + 1) << 1 && written("| Am |").song.key === "A-", "a slash typed; a first minor chord makes a minor key");
+
+  // chord lines over lyrics
+  w = written("My Song\nVerse 1:\nC       G\nSome words go here\nAm      F\nmore words\n\nChorus:\nF  G  C  (x2)\n");
+  check(w.song.title === "My Song" && w.song.source === "lines" && w.bars === "[verse 1] C | G | Am | F | [chorus] F | G | C | F | G | C",
+    "chord lines: the title above them, a chord a bar, the lyrics passed over, parts by name, (x2)");
+  check(/no timing/.test(w.song.notes.join(" ")), "and the sheet says a chord sheet has no beats");
+  w = written("[Verse 1]\n[ch]Am[/ch]   [ch]F[/ch]\nWords here\n[Chorus]\n[ch]C[/ch]  [ch]G[/ch]\nKey: Am\nCapo: 3\n");
+  check(w.bars === "[verse 1] Cm | A♭ | [chorus] E♭ | B♭" && w.song.key === "C-", "Ultimate Guitar's marks taken off; Key: and Capo: lines (capo 3: the chords as they sound)");
+
+  // ChordPro
+  const cp = "{title: Made Up}\n{artist: Nobody Atall}\n{key: G}\n{capo: 2}\n{time: 3/4}\n{tempo: 90}\n# a comment\n{start_of_verse: Verse 1}\n[G]Some [C]words [D7]here\n\n[G]more [D7]words [G]now\n{end_of_verse}\n"
+    + "{soc}\n[C]Sing [G]out\n{eoc}\n{chorus}\n{start_of_tab}\ne|--0--3--|\n{end_of_tab}\n[*Coda][G]end [N.C.]\n";
+  w = written(cp);
+  check(w.song.title === "Made Up" && w.song.composer === "Nobody Atall" && w.song.key === "A" && w.song.bpm === 90 && w.song.feel === "waltz"
+    && w.plan.chorus.meter === 3, "ChordPro's title, artist, key and capo (G with capo 2 sounds in A), time and tempo");
+  check(w.bars === "[verse 1] A | D | E7 | A | E7 | A | [chorus] D | A | [chorus] D | A | A | N.C.",
+    "ChordPro: a chord a bar, a section kept whole over its blank line, {chorus} the chorus again, the tab and [*Coda] passed over");
+  w = written("{t: Grid}\n{start_of_grid: 1+4x4+1 Intro}\nA || Am . . . | C . . G7 | D . . . | F . . . |\n | Am . . . | E . . . | Am . . . | Am . . . || x2\n{end_of_grid}\n");
+  check(w.bars === "[intro] Am | C G7@6 | D | F | Am | E | Am | Am" && w.song.key === "A-" && !w.song.notes.length,
+    "a ChordPro grid: its beats, its label, the margins left out");
+  check(written("{title: x}\n{meta: key D}\n{meta: tempo 140}\n[D]one [G]two").song.key === "D" && written("{title: x}\n{meta: tempo 140}\n[D]one").song.bpm === 140,
+    "{meta: key D} and {meta: tempo 140}");
+  check(songs.readWrittenSong("hello there\nhow are you") === null && songs.readWrittenSong("") === null, "words with no chords: no song");
+  // too long as written: each different part once
+  const verse = "{sov}\n[C]a [Am]b [F]c [G]d [Em]e [Am]f [Dm]g [G]h\n{eov}\n", chorus = "{soc}\n[F]a [G]b [C]c [Am]d [F]e [G]f [C]g [C7]h\n{eoc}\n";
+  w = written("{title: Long}\n" + verse + chorus + verse + chorus + verse + chorus + verse + chorus + "{sob}\n[Dm]x [E7]y [Am]z\n{eob}\n");
+  check(w.plan.shortened && w.plan.map.ok && w.bars.startsWith("[verse] C | Am") && w.plan.chorus.bars.length === 19,
+    "a song too long for chord memory as written: verse, chorus and bridge once each");
+  check(!written("{title: Short}\n" + verse + chorus).plan.shortened, "one that fits is played as written");
+  check(songs.readSongs("irealbook://T=C=Pop=C=n=[T44C |G Z").songs.length === 1 && songs.readWrittenSong("irealbook://T=C=Pop=C=n=[T44C |G Z") !== undefined,
+    "an iReal link is still read as one (the sheet tries links first)");
+
+  // what the review found: part names before chords, section letters, capo wording, lyrics that look like tags or chords
+  check(written("Chorus: | C | G |").bars === "[chorus] C | G" && written("Verse | C | Am |").bars === "[verse] C | Am",
+    "a part's name before bars on its line: the part named, its bars read");
+  check(written("Intro: C G Am F\nVerse 1:\nC G").bars === "[intro] C | G | Am | F | [verse 1] C | G", "a part's name before a chord line on its line");
+  w = written("[A] | C | Dm | G |\n[B] | F | Bb |");
+  check(w.song.source === "bars" && w.bars === "[A] C | Dm | G | [B] F | B♭", "[A] and [B] before bars are a chart's section letters, not ChordPro chords");
+  check(written("Capo: 2nd fret\nC G").bars === "D | A" && written("Capo: none\nC G").bars === "C | G" && written("No capo\nC G").song.title === "",
+    "Capo: 2nd fret is a capo of 2; Capo: none and No capo are none");
+  check(written("By the river we sat\n| C | G |").song.composer === "" && written("Bye bye love\n| C | G |").song.composer === ""
+    && written("Artist: Somebody\n| C |").song.composer === "Somebody", "By and Artist count with a colon only, so lyrics starting By stay lyrics");
+  check(["Ah", "Bob", "Ebb", "Go", "Do"].every(x => songs.readWritten(x) === null) && name("C°") === "C°" && name("Bø") === "Bø7",
+    "Ah, Bob, Ebb, Go and Do aren't chords; C° and Bø are");
+  check(written("Break my heart\nC G\nTag along now\nAm F").bars === "C | G | Am | F", "a lyric that starts like a part's name (Break, Tag) is a lyric");
+  check(written("3/4\n| C | G |").plan.chorus.meter === 3 && written("3/4\n| C | G |").song.title === "" && written("|3/4 C | G |").plan.chorus.meter === 3,
+    "3/4 alone on a line, or straight after a bar line, is the time signature");
+  w = written("{sog}\n| C~G . . . | % . . . | Am . . . |\n{eog}");
+  check(w.bars === "C G@1 | C G@1 | Am", "a grid's C~G shares a beat, and % . . . is the bar before again");
+  check(written("{title: T}\n{subtitle: Live}\n{artist: Band}\n[C]x").song.composer === "Band", "ChordPro's artist before its subtitle");
+  check(songs.writtenKey("A mixolydian") === "A" && songs.writtenKey("a minor") === "A-" && songs.writtenKey("Bbm") === "Bb-" && songs.writtenKey("F# Minor") === "F#-",
+    "a key's mode word isn't a minor");
+  check(written("| C | G |\n\n% | F |").bars === "C | G | G | F", "a % starting a new part is the bar before it");
+}
+
 // ---- real exports, where there are some on this computer (never in the repository) ----------------------
 function testFixtures() {
   const file = process.env.SONG_FIXTURES;
@@ -313,6 +400,7 @@ testChart();
 testTiming();
 testButtons();
 testEndingAndFeel();
+testWritten();
 testFixtures();
 console.log(`${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

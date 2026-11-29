@@ -216,6 +216,33 @@ function installFake() {
   await page.waitForFunction(() => document.getElementById("song-name").textContent === "Short One");
   check(true, "a link dropped on the sheet is read");
 
+  // chords typed: the chart follows as they're typed, the box keeps them, and the choices stay
+  await page.fill("#song-paste", "| C | Am | F G |");
+  await page.waitForFunction(() => document.getElementById("song-name").textContent === "your chords");
+  const typedBars = () => page.$$eval(".song-bar", bs => bs.map(b => b.textContent).join(" | "));
+  check(await typedBars() === "C | Am | FG" && await page.$eval("#song-paste", e => e.value) === "| C | Am | F G |"
+    && /typed bars, in C/.test(await page.$eval("#song-about", e => e.textContent)) && await page.$eval("#song-feel", s => s.value) === "pop",
+  "chords typed: drawn as bars, left in the box, pop in C");
+  await page.fill("#song-tempo", "80");
+  await page.dispatchEvent("#song-tempo", "change");
+  await page.selectOption("#song-key", "2");
+  await page.fill("#song-paste", "| C | Am | F G | C |");
+  await page.waitForFunction(() => document.querySelectorAll(".song-bar").length === 4);
+  check(await page.$eval("#song-tempo", e => e.value) === "80" && await page.$eval("#song-key", s => s.selectedOptions[0].textContent) === "D"
+    && await typedBars() === "D | Bm | GA | D", "typed on: the tempo and the key chosen stay (C moved to D)");
+  await page.fill("#song-paste", "| C | Am | F G | C |\n3/4\n| C |\n120 bpm");
+  await page.waitForFunction(() => document.getElementById("song-tempo").value === "120");
+  check(await page.$eval("#song-key", s => s.selectedOptions[0].textContent) === "D", "a tempo typed sets the tempo; the key chosen stays");
+  const cho = path.join(OUT, "made-up.cho");
+  fs.writeFileSync(cho, "{title: Made-Up Waltz}\n{artist: Nobody Atall}\n{key: G}\n{capo: 2}\n{time: 3/4}\n{start_of_verse}\n[G]one [C]two [D7]three\n{end_of_verse}\n{start_of_chorus}\n[C]four [G]five\n{end_of_chorus}\n{chorus}\n");
+  await page.setInputFiles("#song-file", cho);
+  await page.waitForFunction(() => document.getElementById("song-name").textContent === "Made-Up Waltz");
+  check(await page.$eval("#song-feel", s => s.value) === "waltz" && await typedBars() === "verseA | D | E7 | chorusD | A | chorusD | A"
+    && /Capo 2/.test(await page.$eval("#song-notes", e => e.textContent)) && /ChordPro, in A/.test(await page.$eval("#song-about", e => e.textContent)),
+  "a ChordPro file opened: a waltz, in A with its capo, a chord a bar, its chorus twice, the sheet saying so");
+  await page.fill("#song-paste", PLAYLIST);   // the short tune again, for what follows
+  await page.waitForFunction(() => document.getElementById("song-name").textContent === "Short One");
+
   // ---- with the fake minichord, plugged in while the sheet is open ----
   await page.evaluate(installFake);
   await page.waitForFunction(() => !document.getElementById("song-play").disabled, null, {timeout: 3000});
@@ -235,6 +262,8 @@ function installFake() {
     if (s.ended !== null) break;
     await page.waitForTimeout(15);
   }
+  // the page hears the clock's Stop a moment after rhythm mode goes off, and puts MIDI clock out back then
+  await page.waitForFunction(() => /The end/.test(document.getElementById("song-status").textContent), null, {timeout: 2000}).catch(() => {});
   const f = await page.evaluate(() => ({sent: fake.sent, writes: fake.writes, start: fake.start, plays: fake.plays, endingAt: fake.endingAt,
     ended: fake.ended, log: fake.log, live: fake.live}));
   const value = a => { const s = f.sent.filter(x => x.address === a); return s.length ? s[s.length - 1].value : undefined; };
@@ -304,6 +333,20 @@ function installFake() {
   check(!w.rhythm && !w.log.some(l => l[0] === "command" && l[1] === 8 && l[2] === 1) && w.clock === 0
     && /Stopped/.test(await page.$eval("#song-status", e => e.textContent)), "stop while the WRITE's reply is on its way: rhythm mode never comes on");
   await page.evaluate(() => { fake.writeDelay = 1; });
+
+  // a typed song played: the same WRITE as the plan's
+  const typed = songs.readWrittenSong("| C | Am | F G |");
+  const typedPlan = songs.planSong(typed, {feel: typed.feel, bpm: 110, step: 1});
+  await page.evaluate(() => { fake.sent = []; fake.writes = []; fake.log = []; fake.ended = null; });
+  await page.fill("#song-paste", "| C | Am | F G |");
+  await page.waitForFunction(() => document.getElementById("song-name").textContent === "your chords");
+  await page.click("#song-play");
+  await page.waitForFunction(() => fake.writes.length === 1, null, {timeout: 3000});
+  const tw = await page.evaluate(() => fake.writes[0]);
+  check(tw.status === 0 && same(tw.bytes, songs.writeMessage(typedPlan.map.entries, false))
+    && same(typedPlan.map.entries, [[3, 1, 0, 8], [12, 2, 0, 8], [0, 1, 0, 4], [6, 1, 0, 4]]), "typed chords played: the WRITE to the byte");
+  await page.click("#song-stop");
+  await page.waitForTimeout(900);
 
   // too long, and firmware without the upload
   await page.fill("#song-paste", "irealbook://" + encodeURIComponent(`Too Long=Me=Swing=C=n=${LONG}`));
