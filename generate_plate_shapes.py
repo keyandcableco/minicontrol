@@ -48,6 +48,9 @@ PLATES = {
     7: ('torus PCB/gerber/torus PCB-F_Cu.gbr', 'torus PCB/gerber/torus PCB-Edge_Cuts.gbr', {'size': 24}),
     8: ('zipper 24 PCB/gerber/zipper 24 PCB-F_Cu.gbr', 'zipper 24 PCB/gerber/zipper 24 PCB-Edge_Cuts.gbr', {'size': 20}),
     9: ('arcade wheel PCB/gerber/arcade wheel PCB-F_Cu.gbr', 'arcade wheel PCB/gerber/arcade wheel PCB-Edge_Cuts.gbr', {'size': 18}),
+    # the fretless wrap (released 2026-11-30, in the firmware since 98): twelve zones tapering into one another,
+    # the bottom one's island above the top one
+    10: ('fretless wrap PCB/gerber/fretless wrap PCB-F_Cu.gbr', 'fretless wrap PCB/gerber/fretless wrap PCB-Edge_Cuts.gbr', {'size': 20}),
     # piano glide (firmware 114): the piano's keys and a fretless strip down the left edge, each key's copper
     # running on into the strip at its height
     12: ('piano glide PCB/gerber/piano glide PCB-F_Cu.gbr', 'piano glide PCB/gerber/piano glide PCB-Edge_Cuts.gbr', {'size': 28, 'black': [1, 3, 6, 8, 10]}),
