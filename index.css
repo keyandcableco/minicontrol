@@ -153,9 +153,11 @@
       background: transparent;
       color: var(--text-primary);
     }
-    .map-layers button:hover,
-    .map-row:hover {
-      background: rgba(127, 127, 127, 0.15);
+    @media (hover: hover) {
+      .map-layers button:hover,
+      .map-row:hover {
+        background: rgba(127, 127, 127, 0.15);
+      }
     }
     .map-layers button[aria-pressed="true"] {
       background: var(--primary-color);
@@ -214,10 +216,15 @@
       fill: var(--primary-color);
       fill-opacity: 0.18;
     }
-    #map-svg .map-ctl:hover .map-shape,
     #map-svg .map-ctl:focus-visible .map-shape {
       fill: var(--primary-color);
       fill-opacity: 0.35;
+    }
+    @media (hover: hover) {
+      #map-svg .map-ctl:hover .map-shape {
+        fill: var(--primary-color);
+        fill-opacity: 0.35;
+      }
     }
     #map-svg .map-ctl:focus-visible .map-shape { stroke-width: 9; }
     #map-svg .map-shape.pressed {
@@ -295,7 +302,7 @@
       font-weight: normal;
       opacity: 0.5;
     }
-    #map-svg .map-label:hover .map-value { text-decoration: underline; }
+    @media (hover: hover) { #map-svg .map-label:hover .map-value { text-decoration: underline; } }
     /* on a phone the labels are this list, under the drawing */
     .map-list {
       display: none;
@@ -406,9 +413,11 @@
       color: var(--text-primary);
       text-align: left;
     }
-    .cs-option:hover,
     .cs-option:focus-visible {
       background: rgba(127, 127, 127, 0.15);
+    }
+    @media (hover: hover) {
+      .cs-option:hover { background: rgba(127, 127, 127, 0.15); }
     }
     .cs-option.current {
       font-weight: bold;
@@ -491,8 +500,8 @@
       opacity: 0.4;
       transition: opacity 0.15s;
     }
-    #parameters .unheard:hover,
     #parameters .unheard:focus-within { opacity: 0.75; }
+    @media (hover: hover) { #parameters .unheard:hover { opacity: 0.75; } }
     .voice-legend { max-width: 320px; margin-top: 8px !important; }
     @media screen and (max-width: 600px) {
       .sheet-quick-rows .cs-label { flex: none; width: 112px; }
@@ -570,10 +579,12 @@
       cursor: grab;
       outline: none;
     }
-    .pic-handle:hover .pic-dot,
     .pic-handle:focus-visible .pic-dot,
     .pic-handle.held .pic-dot {
       fill: var(--primary-color);
+    }
+    @media (hover: hover) {
+      .pic-handle:hover .pic-dot { fill: var(--primary-color); }
     }
     .pic-handle:focus-visible .pic-dot { stroke-width: 5; }
     .pic-svg.off .pic-handle { cursor: default; }
@@ -729,7 +740,7 @@
       stroke-linejoin: round;
       stroke-linecap: round;
     }
-    .wave:hover { background: rgba(127, 127, 127, 0.15); }
+    @media (hover: hover) { .wave:hover { background: rgba(127, 127, 127, 0.15); } }
     .wave[aria-checked="true"] {
       background: var(--primary-color);
       color: var(--text-color);
@@ -810,9 +821,11 @@
       color: var(--text-primary);
       text-align: left;
     }
-    .finder-result:hover,
     .finder-result:focus-visible {
       background: rgba(127, 127, 127, 0.15);
+    }
+    @media (hover: hover) {
+      .finder-result:hover { background: rgba(127, 127, 127, 0.15); }
     }
     .finder-where {
       font-size: 0.85em;
@@ -960,8 +973,10 @@
       color: #c62828 !important;
       box-shadow: inset 0 0 0 1.5px #c62828;
     }
-    html:not([data-themed]):not([data-theme="arcade"]) .settings-danger button.active:hover {
-      background-color: rgba(198, 40, 40, 0.08) !important;
+    @media (hover: hover) {
+      html:not([data-themed]):not([data-theme="arcade"]) .settings-danger button.active:hover {
+        background-color: rgba(198, 40, 40, 0.08) !important;
+      }
     }
     [data-theme="dark"] .settings-danger button.active {
       color: #ff7070 !important;
@@ -1338,11 +1353,15 @@
       cursor: pointer;
       transition: opacity 0.2s, background-color 0.2s;
     }
-    button:hover {
-      background-color: hsl(var(--primary-color-hue, 0), 70%, 45%);
-    }
-    [data-theme="dark"] button:hover {
-      background-color: hsl(var(--primary-color-hue, 0), 70%, 55%);
+    /* hover only where there is a pointer that hovers: on a touch screen a :hover stays on whatever
+       was tapped last, until the next tap lands somewhere else */
+    @media (hover: hover) {
+      button:hover {
+        background-color: hsl(var(--primary-color-hue, 0), 70%, 45%);
+      }
+      [data-theme="dark"] button:hover {
+        background-color: hsl(var(--primary-color-hue, 0), 70%, 55%);
+      }
     }
     button.inactive {
       opacity: 0.5;
@@ -1368,11 +1387,13 @@
       color: var(--text-color);
       cursor: pointer;
     }
-    #bank_number_selection:hover {
-      background-color: hsl(var(--primary-color-hue, 0), 70%, 40%);
-    }
-    [data-theme="dark"] #bank_number_selection:hover {
-      background-color: hsl(var(--primary-color-hue, 0), 70%, 55%);
+    @media (hover: hover) {
+      #bank_number_selection:hover {
+        background-color: hsl(var(--primary-color-hue, 0), 70%, 40%);
+      }
+      [data-theme="dark"] #bank_number_selection:hover {
+        background-color: hsl(var(--primary-color-hue, 0), 70%, 55%);
+      }
     }
     #bank_number_selection.inactive {
       opacity: 0.5;
@@ -1492,11 +1513,13 @@
     [data-theme="dark"] a {
       color: hsl(var(--primary-color-hue, 0), 70%, 60%);
     }
-    a:hover {
-      text-decoration: underline;
-    }
-    details summary:hover {
-      color: var(--primary-color);
+    @media (hover: hover) {
+      a:hover {
+        text-decoration: underline;
+      }
+      details summary:hover {
+        color: var(--primary-color);
+      }
     }
     input[type="text"][readonly] {
       border: none;
@@ -1706,8 +1729,10 @@
       box-shadow: none !important;
       padding: 6px 10px;
     }
-    .bank-btn.secondary:hover:not(:disabled) {
-      background: var(--track-color) !important;
+    @media (hover: hover) {
+      .bank-btn.secondary:hover:not(:disabled) {
+        background: var(--track-color) !important;
+      }
     }
     .bank-grid {
       display: grid;
@@ -1758,8 +1783,10 @@
       text-align: left;
       text-transform: none;
     }
-    .bank-cell .bank-num:hover {
-      text-decoration: underline;
+    @media (hover: hover) {
+      .bank-cell .bank-num:hover {
+        text-decoration: underline;
+      }
     }
     .bank-cell.picked {
       outline: 2px solid var(--primary-color);
@@ -2430,6 +2457,12 @@
         max-width: none;
         margin: 0 6px !important;
       }
+      /* a dropdown shrinks to the row, its long options cut short, rather than pushing the row
+         past the screen */
+      #parameters select {
+        min-width: 0;
+        overflow: hidden;
+      }
       #parameters input[type="number"] {
         width: 44px !important;
       }
@@ -2545,8 +2578,10 @@
       font-size: 1.2em;
       line-height: 1;
     }
-    button.conflict-mark:hover {
-      background: var(--conflict-bg);
+    @media (hover: hover) {
+      button.conflict-mark:hover {
+        background: var(--conflict-bg);
+      }
     }
     #conflict-popup {
       position: fixed;
@@ -2666,7 +2701,7 @@
   opacity: 0.55;
   cursor: pointer;
 }
-.lock-btn:hover { opacity: 1; }
+@media (hover: hover) { .lock-btn:hover { opacity: 1; } }
 .lock-btn.locked { background: var(--primary-color); color: var(--text-color); opacity: 1; }
 .lock-btn.fixed { cursor: default; }
 
@@ -2886,9 +2921,11 @@
   text-decoration: underline;
   font-size: 0.9em;
 }
-.firmware-sheet .fw-quiet:hover, #firmware-note .fw-open:hover {
-  background: transparent;
-  color: var(--primary-color);
+@media (hover: hover) {
+  .firmware-sheet .fw-quiet:hover, #firmware-note .fw-open:hover {
+    background: transparent;
+    color: var(--primary-color);
+  }
 }
 #firmware-note .fw-open { padding: 0; font: inherit; color: var(--primary-color); }
 .fw-other, .fw-box {
@@ -3136,4 +3173,62 @@
 @media (max-width: 600px) {
   .song-body { margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
   .song-bar { padding: 13px 3px 4px; font-size: 0.85em; }
+}
+
+/* Touch screens (index.js, the title tips). A tooltip needs a hovering pointer, so on a touch screen
+   a tap on a name shows its description in a line under its row instead. */
+.title-tip {
+  flex-basis: 100%;
+  grid-column: 1 / -1;
+  max-width: 40em;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--primary-color);
+  font-size: 0.85em;
+  font-weight: normal;
+  line-height: 1.4;
+  text-align: left;
+}
+@media (hover: none) {
+  /* the names a tap explains: dotted, as a word with more to say */
+  label[title]:not(:has(input, select, textarea, button)),
+  p.cs-label[title],
+  .option-hint[title],
+  .tool-label[title],
+  .song-chord[title],
+  .kit-voice-name[title] {
+    text-decoration: underline dotted;
+    text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+    text-underline-offset: 3px;
+  }
+  /* iOS sends a tap on as a click only to what looks clickable: these, and the tip itself, which a
+     tap puts away */
+  label[title]:not(:has(input, select, textarea, button)),
+  p.cs-label[title],
+  .option-hint[title],
+  .tool-label[title],
+  .song-chord[title],
+  .kit-voice-name[title],
+  .tuning-circle[title],
+  .title-tip {
+    cursor: pointer;
+  }
+}
+/* a double tap on a button is two presses, not a zoom; a pinch still zooms */
+html { touch-action: manipulation; }
+@media (pointer: coarse) {
+  .lock-btn {
+    min-height: 32px;
+    min-width: 44px;
+    flex-shrink: 0;   /* the min-width would otherwise let the row squeeze it under its word */
+  }
+}
+/* iOS (only it knows -webkit-touch-callout) zooms the page in on a field whose text is under 16px,
+   and leaves it there. Not arcade: its pixel font at 16px won't fit the value boxes. */
+@supports (-webkit-touch-callout: none) {
+  @media (pointer: coarse) {
+    :root:not([data-theme="arcade"]) :is(input:not([type="range"], [type="checkbox"], [type="radio"], [type="color"], [type="file"]), select, textarea) {
+      font-size: max(16px, 1em) !important;
+    }
+  }
 }
