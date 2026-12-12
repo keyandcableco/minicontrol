@@ -64,9 +64,11 @@
 [data-theme="notebook"] button,
 [data-theme="notebook"] #bank_number_selection,
 [data-theme="notebook"] #theme-select { font-size: 1em; padding: 4px 10px; }
-[data-theme="notebook"] button:hover {
-  filter: none;
-  background: linear-gradient(transparent 50%, hsla(var(--primary-color-hue, 50), 90%, 62%, .55) 50%) !important;
+@media (hover: hover) {
+  [data-theme="notebook"] button:hover {
+    filter: none;
+    background: linear-gradient(transparent 50%, hsla(var(--primary-color-hue, 50), 90%, 62%, .55) 50%) !important;
+  }
 }
 [data-theme="notebook"] #notification-bubble { border-style: dashed; font-style: italic; }
 /* the figure caption */

@@ -154,11 +154,13 @@
   box-shadow: 4px 4px 0 #000;
   transition: transform .08s, box-shadow .08s;
 }
-[data-theme="arcade"] button:hover,
-[data-theme="arcade"] #bank_number_selection:hover,
-[data-theme="arcade"] #theme-select:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 0 0 0 2px var(--pink), 6px 6px 0 #000;
+@media (hover: hover) {
+  [data-theme="arcade"] button:hover,
+  [data-theme="arcade"] #bank_number_selection:hover,
+  [data-theme="arcade"] #theme-select:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 0 0 0 2px var(--pink), 6px 6px 0 #000;
+  }
 }
 [data-theme="arcade"] button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #000; }
 [data-theme="arcade"] button.inactive,
@@ -230,7 +232,7 @@
   text-transform: uppercase;
   line-height: 1.6;
 }
-[data-theme="arcade"] details summary:hover { color: var(--gold); }
+@media (hover: hover) { [data-theme="arcade"] details summary:hover { color: var(--gold); } }
 [data-theme="arcade"] #parameters h3 {
   font-size: .65rem !important;
   font-weight: 400;

@@ -942,7 +942,7 @@ html_template = '''<!DOCTYPE html>
   <link href="index.css" rel="stylesheet" />
 {theme_links}
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>minicontrol</title>
   <meta name="description" content="Edit, organise and back up the presets on a minichord, over USB MIDI.">
   <link rel="canonical" href="https://minicontrol.keyandcable.com/">
