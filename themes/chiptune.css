@@ -59,7 +59,7 @@
 [data-theme="chiptune"] button { text-transform: uppercase; padding: 5px 8px; }
 [data-theme="chiptune"] button::before { content: "[ "; }
 [data-theme="chiptune"] button::after { content: " ]"; }
-[data-theme="chiptune"] button:hover { filter: none; background: #8CFF8C !important; color: #020602 !important; text-shadow: none; }
+@media (hover: hover) { [data-theme="chiptune"] button:hover { filter: none; background: #8CFF8C !important; color: #020602 !important; text-shadow: none; } }
 /* block cursors for slider knobs */
 [data-theme="chiptune"] input[type="range"] { border-radius: 0; height: 8px; }
 [data-theme="chiptune"] input[type="range"]::-webkit-slider-thumb { width: 8px; height: 16px; }

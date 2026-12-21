@@ -970,6 +970,70 @@ document.addEventListener("click", e => {
   showNotification(holder.title, "error");
 }, true);
 
+// A finger can't hover, so the words a mouse finds in a tooltip (a setting's description, beside its
+// name) come with a tap instead: a tap on something with a title that isn't itself a control shows
+// the title in a line under its row, and a second tap (on the name or on the line) puts it away. One
+// at a time. A mouse keeps the tooltip, and a click on a name does what it always did.
+// The tap is the finger lifting, not the click: iOS sends no click for a tap on a dropdown's name, and
+// a finger that scrolls the page instead has its pointer cancelled, so only a tap gets this far.
+const TITLE_TIP_SKIP = 'a[href], button, input, select, textarea, summary, [contenteditable], [data-control], [role="button"], [role="slider"]';
+let tipTapStart = null;    // what a finger went down on, when a tap there would explain it
+let tipTapDone = false;    // a tap has just been taken for a tip: the click after it, if one comes, is let go
+function titleTipSource(target) {
+  const tip = target.closest?.('.title-tip');
+  if (tip) return tip;
+  const source = target.closest?.('[title]');
+  if (!source || !source.title.trim() || source.closest(TITLE_TIP_SKIP) || source.querySelector(TITLE_TIP_SKIP)) return null;
+  // a greyed control's row says which firmware it needs, on the click (above)
+  if (source.closest('[data-needs-firmware]') && controller.isConnected()) return null;
+  return source;
+}
+function toggleTitleTip(source) {
+  const open = document.querySelector('.title-tip');
+  const shown = source === open || open?.tipFor === source;
+  open?.remove();
+  if (shown) return;
+  // under the row the name sits in, or under the thing itself when it stands on its own
+  const parent = source.parentElement;
+  const across = parent && /flex/.test(getComputedStyle(parent).display) && !getComputedStyle(parent).flexDirection.startsWith('column');
+  const anchor = across ? parent : source;
+  // in a grid (the song chart's bars) a line between cells would knock the rest out of step: say it
+  // in a notification instead
+  if (anchor.parentElement && /grid/.test(getComputedStyle(anchor.parentElement).display)) {
+    showNotification(source.title, 'info');
+    return;
+  }
+  const tip = document.createElement('p');
+  tip.className = 'title-tip';
+  tip.setAttribute('role', 'note');
+  tip.textContent = source.title;
+  tip.tipFor = source;
+  anchor.after(tip);
+  tip.scrollIntoView({ block: 'nearest' });
+}
+document.addEventListener('pointerdown', e => {
+  tipTapDone = false;
+  tipTapStart = e.isPrimary && (e.pointerType === 'touch' || e.pointerType === 'pen') ? titleTipSource(e.target) : null;
+}, true);
+document.addEventListener('pointercancel', () => { tipTapStart = null; }, true);
+document.addEventListener('pointerup', e => {
+  const source = tipTapStart;
+  tipTapStart = null;
+  if (!source || !source.isConnected || !source.contains(e.target)) return;
+  tipTapDone = true;
+  // a tap iOS sends no click for (see the CSS) mustn't leave the next one, from a key, to be let go
+  setTimeout(() => { tipTapDone = false; }, 500);
+  toggleTitleTip(source);
+}, true);
+// the tap's own click: the name's control isn't focused or toggled, and a tip just put away doesn't
+// pass the click on to whatever has moved up into its place
+document.addEventListener('click', e => {
+  if (!tipTapDone) return;
+  tipTapDone = false;
+  e.preventDefault();
+  e.stopPropagation();
+}, true);
+
 async function updateUI(bankNumber) {
   if (bankNumber < 0) {
     console.warn(`[updateUI] Invalid bank number: ${bankNumber}`);

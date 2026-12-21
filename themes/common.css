@@ -71,7 +71,7 @@
   font-family: var(--t-display-font);
   color: var(--t-heading);
 }
-[data-themed] details summary:hover { color: var(--t-link); }
+@media (hover: hover) { [data-themed] details summary:hover { color: var(--t-link); } }
 [data-themed] #parameters h3 {
   font-family: var(--t-display-font);
   color: var(--t-subheading);
@@ -94,9 +94,11 @@
   border: var(--t-button-border, none);
   border-radius: var(--t-radius);
 }
-[data-themed] button:hover,
-[data-themed] #bank_number_selection:hover,
-[data-themed] #theme-select:hover { filter: brightness(1.12); }
+@media (hover: hover) {
+  [data-themed] button:hover,
+  [data-themed] #bank_number_selection:hover,
+  [data-themed] #theme-select:hover { filter: brightness(1.12); }
+}
 [data-themed] button.inactive,
 [data-themed] #bank_number_selection.inactive {
   background: var(--t-button-off) !important;

@@ -1442,6 +1442,12 @@ function setupMinichordMap() {
     const link = e.target.closest('.sheet-quick [data-open-control]');
     if (link) openControlSheet(link.dataset.openControl);
   });
+  // a slider a finger is on has the focus, as one a mouse drags does: the redraws leave a sheet or a
+  // quick box alone while something in it has the focus, and iOS doesn't focus a slider it drags, so
+  // without this the slider was swapped for a new one mid-drag
+  document.addEventListener('pointerdown', e => {
+    if (e.target.matches?.('input[type="range"]') && document.activeElement !== e.target) e.target.focus({ preventScroll: true });
+  }, true);
   document.addEventListener('input', e => {
     const box = e.target.closest('.sheet-quick');
     if (box) slide(e.target.closest('[data-set]'), box);
