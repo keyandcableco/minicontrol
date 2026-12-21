@@ -2458,10 +2458,11 @@
         margin: 0 6px !important;
       }
       /* a dropdown shrinks to the row, its long options cut short, rather than pushing the row
-         past the screen */
+         past the screen. Paint containment, not overflow: WebKit ignores overflow on a dropdown
+         it draws itself (one not greyed), and its long options still pushed the page sideways */
       #parameters select {
         min-width: 0;
-        overflow: hidden;
+        contain: paint;
       }
       #parameters input[type="number"] {
         width: 44px !important;

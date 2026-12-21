@@ -135,6 +135,32 @@ async function phone(name, type, device, launch) {
     check(scrolled > 100 && await tips(page) === 0, `${name}: a scroll that starts on a name scrolls (${scrolled}px) and shows no tip`);
   }
 
+  // a slider in a knob's sheet ("how far it reaches", with the chord knob's alternate pointed at something):
+  // the finger on it gives it the focus, so the redraws a move sets off leave the sheet alone and the
+  // slider under the finger stays the same one through a drag (iOS doesn't focus a slider it drags)
+  await page.evaluate(() => {
+    document.querySelectorAll('[id^="param-"]').forEach(e => { e.disabled = false; e.classList.remove("inactive"); });
+    const to = [...document.getElementById("param-10").options].find(o => o.value !== "0");
+    setParam(10, parseInt(to.value));
+  });
+  await page.waitForTimeout(100);
+  await page.locator('#map-list [data-control="chord"]').tap();
+  const reach = page.locator("#controls-sheet input[type=range]").first();
+  await reach.tap({force: true});
+  const drag = await reach.evaluate(async s => {
+    const focused = document.activeElement === s, ring = s.matches(":focus-visible");
+    let v = parseInt(s.value);
+    for (let i = 0; i < 4; i++) {
+      s.value = v += 3;
+      s.dispatchEvent(new Event("input", {bubbles: true}));
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    }
+    return {focused, ring, kept: s.isConnected};
+  });
+  check(drag.focused && drag.kept, `${name}: a slider in a knob's sheet has the focus under a finger, and stays itself through a drag`);
+  check(!drag.ring, `${name}: ... without a focus ring`);
+  await page.evaluate(() => document.getElementById("controls-sheet").hidePopover());
+
   const lockHeight = await page.evaluate(() => document.querySelector(".lock-btn:not(.fixed)").getBoundingClientRect().height);
   check(lockHeight >= 32, `${name}: a padlock ${lockHeight}px tall, a finger's size`);
   const viewport = await page.evaluate(() => document.querySelector("meta[name=viewport]").content);
