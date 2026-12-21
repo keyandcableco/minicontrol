@@ -680,7 +680,8 @@
       margin-top: 8px;
     }
     .pedal-choice button,
-    .pedal-link {
+    .pedal-link,
+    .cs-link {
       padding: 4px 8px;
       font-size: 0.8em;
       background: transparent;
@@ -692,11 +693,14 @@
       color: var(--text-color);
       box-shadow: none;
     }
-    .pedal-link {
+    .pedal-link,
+    .cs-link {
       margin-top: 8px;
       box-shadow: none;
       text-decoration: underline;
     }
+    /* a way out of the sheet to somewhere else on the page: a link, at the start of its line */
+    .cs-link { align-self: flex-start; padding-left: 0; padding-right: 0; text-align: left; }
     /* a waveform as a row of its pictures (waveforms.js), in place of its dropdown */
     #parameters select.wave-select { display: none; }
     .wave-strip {

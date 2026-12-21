@@ -124,6 +124,7 @@
 /* a waveform's pictures and a pedal's choices: the chosen one as a button that is on, the rest plain */
 [data-themed] .pedal-choice button,
 [data-themed] .pedal-link,
+[data-themed] .cs-link,
 [data-themed] .wave {
   background: transparent !important;
   color: inherit !important;

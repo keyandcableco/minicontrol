@@ -1142,10 +1142,11 @@ function sheetBody(key) {
 // a few things on top of a sheet's own settings: the key the buttons are spelled in on the chord
 // sheet, and hover on the harp's; and under harp voice, the organ's settings, whose rows are the
 // chord sheet's (one registration for both)
-// the key change gesture, said once, with the way to the drawing's view of it
+// the key change gesture, said once, with the way to the drawing's view of it: a link, as it closes the
+// sheet to show the drawing (in the pickers' dress it read as a dropdown that didn't open)
 function keyGestureNote() {
   return `<p class="cs-note">${KEY_NOTE}</p>` +
-    `<button type="button" class="cs-target always-on" data-key-view><span>which button is which key</span><span class="glyph" aria-hidden="true">›</span></button>`;
+    `<button type="button" class="cs-link always-on" data-key-view>see which button is which key, on the drawing ›</button>`;
 }
 
 function quickBody(name) {

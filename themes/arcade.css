@@ -195,6 +195,7 @@
 [data-theme="arcade"] .map-row { border-top: 1px solid var(--track-color); }
 [data-theme="arcade"] .pedal-choice button,
 [data-theme="arcade"] .pedal-link,
+[data-theme="arcade"] .cs-link,
 [data-theme="arcade"] .wave {
   padding: 3px;
   background: transparent !important;
