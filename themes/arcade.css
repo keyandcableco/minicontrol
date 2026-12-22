@@ -195,6 +195,7 @@
 [data-theme="arcade"] .map-row { border-top: 1px solid var(--track-color); }
 [data-theme="arcade"] .pedal-choice button,
 [data-theme="arcade"] .pedal-link,
+[data-theme="arcade"] .cs-link,
 [data-theme="arcade"] .wave {
   padding: 3px;
   background: transparent !important;
@@ -314,7 +315,7 @@
   box-sizing: border-box;
   height: 28px;
   line-height: 16px;
-  padding: 5px 6px !important;
+  padding: 5px 22px 5px 6px !important; /* the right for the drawn arrow (index.css) */
 }
 [data-theme="arcade"] #parameters select option,
 [data-theme="arcade"] #bank_number_selection option,

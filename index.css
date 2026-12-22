@@ -680,7 +680,8 @@
       margin-top: 8px;
     }
     .pedal-choice button,
-    .pedal-link {
+    .pedal-link,
+    .cs-link {
       padding: 4px 8px;
       font-size: 0.8em;
       background: transparent;
@@ -692,11 +693,14 @@
       color: var(--text-color);
       box-shadow: none;
     }
-    .pedal-link {
+    .pedal-link,
+    .cs-link {
       margin-top: 8px;
       box-shadow: none;
       text-decoration: underline;
     }
+    /* a way out of the sheet to somewhere else on the page: a link, at the start of its line */
+    .cs-link { align-self: flex-start; padding-left: 0; padding-right: 0; text-align: left; }
     /* a waveform as a row of its pictures (waveforms.js), in place of its dropdown */
     #parameters select.wave-select { display: none; }
     .wave-strip {
@@ -1456,6 +1460,21 @@
     select.active {
       opacity: 1;
       pointer-events: auto;
+    }
+    /* a dropdown's arrow, drawn here in the text's colour with room of its own: once a dropdown has
+       a padding or a border of the page's, Chrome draws its own arrow hard against the right edge,
+       and padding doesn't move it. Not the bank and theme dropdowns, which every theme dresses as
+       buttons; not the song list, a list box. The !importants are for the inline padding and the
+       theme's backgrounds. */
+    select:not(#bank_number_selection, #theme-select, [multiple], [size]) {
+      appearance: none;
+      -webkit-appearance: none;
+      padding-right: 22px !important;
+      background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+        linear-gradient(135deg, currentColor 50%, transparent 50%) !important;
+      background-position: right 12px center, right 8px center !important;
+      background-size: 4px 4px !important;
+      background-repeat: no-repeat !important;
     }
     /* the value boxes beside the sliders: their colours live here rather than inline, so
        the dark theme can set its own (an inline light background left dark mode's
