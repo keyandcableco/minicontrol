@@ -328,6 +328,42 @@ function backupProblem(data) {
   return null;
 }
 
+// A backup made by an earlier minicontrol, in a tab left open while the minichord was unplugged and
+// plugged back in, can hold the second page (256 on) of the bank before in place of a bank's own. The first
+// bank it happened to then has the same second page as its neighbour. Two banks can be alike there for
+// good reason (one saved over the other and changed a little), so this is something to say before a
+// restore, not to refuse. In a run of such banks only the first shows, as the pages have all moved on
+// by one. A second page nobody has touched says nothing: each setting at its default or, as with the
+// locked settings and those newer than the file, the same in every bank.
+function backupDoubt(data) {
+  const banks = data.banks.slice().sort((a, b) => a.bank - b.bank);
+  const size = controller.page_size;
+  const same = (x, y, from, to) => {
+    for (let a = from; a < to; a++) if ((x[a] || 0) !== (y[a] || 0)) return false;
+    return true;
+  };
+  const untouched = v => {
+    for (let a = size; a < v.length; a++) {
+      const value = v[a] || 0;
+      if (value !== (controller.page1_defaults[a] || 0) && banks.some(b => (b.values[a] || 0) !== value)) return false;
+    }
+    return true;
+  };
+  const found = [];
+  for (let i = 1; i < banks.length; i++) {
+    const before = banks[i - 1], entry = banks[i], v = entry.values;
+    if (entry.bank !== before.bank + 1 || v.length <= size || before.values.length <= size) continue;
+    // 0 to 7 aside: the bank's number, its volumes and knob positions, the version
+    if (same(v, before.values, size, v.length) && !same(v, before.values, 8, size) && !untouched(v)) found.push(entry.bank + 1);
+  }
+  if (!found.length) return null;
+  const one = found.length === 1;
+  return (one ? "Bank " + found[0] + " in this backup has the same second half of its settings as bank " + (found[0] - 1)
+    : "Banks " + found.join(", ") + " in this backup each have the same second half of their settings as the bank before") +
+    ". That can be right, but an earlier minicontrol could mix up banks this way while backing up, and the banks after " +
+    (one ? "it" : "them") + " may be wrong too. If you have another backup, compare the two first.";
+}
+
 // What a backup's bank writes to the minichord (bank sets write theirs the same way)
 function restoreValues(entry) {
   const values = entry.values.slice();
@@ -432,9 +468,10 @@ function restore_all_banks() {
       ? "\n\nThe backup was made on firmware " + data.firmware_version +
         " and this minichord has firmware " + fw + ". Settings may have moved between versions."
       : "";
+    const doubt = backupDoubt(data);
     if (!confirm("Replace " + (count === BANK_COUNT ? "all twelve banks" : count + (count === 1 ? " bank" : " banks")) +
       " on the minichord with this backup? What " + (count === 1 ? "it holds" : "they hold") + " now is erased." +
-      note + unsavedNote())) return;
+      note + (doubt ? "\n\n" + doubt : "") + unsavedNote())) return;
     if (!deviceReady()) return;   // a backup or read may have started while the file was picked
     bankState.busy = true;
     try {
