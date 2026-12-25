@@ -42,6 +42,7 @@ class MiniChordController {
     this.page1_defaults = {};   // address -> stored default, from parameters.json (index.js)
     this.pendingDump = null;    // page 0, held while page 1 is asked for
     this.pendingTimer = null;
+    this.newestDump = 0;        // when the newest page 0 reached the computer (isLate)
     this.pendingSave = false;
     this.base_adress_rythm = 220;
     this.active_bank_number = -1;
@@ -52,6 +53,11 @@ class MiniChordController {
     this.onDataReceived = null;
     this.onPage = null;          // page 1 sent unasked, as an array by address (processPage)
     this.isInitializing = false; // New flag
+    // The one MIDI access, kept for as long as the page is open, and the ports listened to on it.
+    // Each access asked for hears every message for itself, and Chrome gives an unplugged port back
+    // with its handler still on, so asking again on each reconnect had the page hear everything twice.
+    this.midiAccess = null;
+    this.listening = [];
 
   }
 
@@ -59,8 +65,8 @@ class MiniChordController {
     if (this.isInitializing) return false; // Prevent concurrent initialization
     this.isInitializing = true;
     try {
-      const midiAccess = await navigator.requestMIDIAccess(this.MIDI_request_option);
-      return await this.handleMIDIAccess(midiAccess);
+      if (!this.midiAccess) this.midiAccess = await navigator.requestMIDIAccess(this.MIDI_request_option);
+      return await this.handleMIDIAccess(this.midiAccess);
     } catch (err) {
       console.error("MIDI init failed:", err);
       if (this.onConnectionChange) {
@@ -77,6 +83,7 @@ class MiniChordController {
     let foundInput = false;
     // listened for whether or not the minichord is here yet, so plugging it in later connects
     midiAccess.onstatechange = (e) => this.handleStateChange(e);
+    this.stopListening();
 
     for (const output of midiAccess.outputs.values()) {
       if (output.name.toLowerCase().includes("minichord")) {
@@ -99,15 +106,16 @@ class MiniChordController {
     for (const input of midiAccess.inputs.values()) {
       if (!input.name.toLowerCase().includes("minichord")) continue;
       if (!foundInput) {
-        input.onmidimessage = (msg) => this.processCurrentData(msg);
+        this.listenTo(input, (msg) => this.processCurrentData(msg));
         foundInput = true;
       } else {
         // its other port, where the harp's notes go by default: heard for the tuning circle only
-        input.onmidimessage = (msg) => { if (msg.data && this.onMidi) this.onMidi(msg.data); };
+        this.listenTo(input, (msg) => { if (msg.data && this.onMidi) this.onMidi(msg.data); });
       }
     }
     if (!foundOutput || !foundInput) {
       this.device = false;
+      this.stopListening();
       if (this.onConnectionChange) {
         this.onConnectionChange(false, "minichord not found.");
       }
@@ -117,6 +125,18 @@ class MiniChordController {
       this.onConnectionChange(true, "minichord connected");
     }
     return true;
+  }
+
+  listenTo(input, handler) {
+    input.onmidimessage = handler;
+    this.listening.push(input);
+  }
+
+  // Kept as a list because an unplugged port is already gone from the access's own
+  stopListening() {
+    for (const input of this.listening) input.onmidimessage = null;
+    this.listening = [];
+    this.newestDump = 0;
   }
 
   handleStateChange(event) {
@@ -133,12 +153,7 @@ class MiniChordController {
       if (this.onKit) this.onKit(null);
       if (this.onProgression) this.onProgression(null);
       this.dropPendingDump();
-      // Clean up input handlers
-      for (const input of event.target.inputs.values()) {
-        if (input.name.toLowerCase().includes("minichord")) {
-          input.onmidimessage = null;
-        }
-      }
+      this.stopListening();
       if (this.onConnectionChange) {
         this.onConnectionChange(false, "minichord disconnected");
       }
@@ -183,6 +198,7 @@ class MiniChordController {
     return;
   }
   if (data.length === 3 + this.page_size * 2 + 1 && data[0] === 0x7D && data[1] === 0x6D) {
+    if (this.isLate(midiMessage)) return;
     this.processPage(data);
     return;
   }
@@ -191,6 +207,9 @@ class MiniChordController {
     console.warn(`[processCurrentData] Invalid data length, got ${data.length}, expected ${expectedLength}`);
     return;
   }
+  if (this.isLate(midiMessage)) return;
+  // never past the clock, so one odd stamp can't make everything after it look late
+  this.newestDump = Math.min(midiMessage.timeStamp || 0, performance.now());
   const processedData = {
     parameters: [],
     rhythmData: [],
@@ -239,6 +258,7 @@ class MiniChordController {
       this.pendingDump = null;
       if (held) {
         console.warn("[processCurrentData] page 1 didn't come: page 0 alone");
+        held.page0Only = true;
         this.deliverDump(held);
       }
     }, 500);
@@ -247,6 +267,16 @@ class MiniChordController {
     this.has_page1 = false;
     this.deliverDump(processedData);
   }
+}
+
+// Page 1 doesn't say which bank it is from, and page 0 has to come before the page 1 that completes
+// it. Chrome stamps a message as it reaches the computer, before any wait for this page, so one
+// stamped before the newest page 0 is a late copy, maybe of another bank: joined to the dump held,
+// it would give that bank the other's second page. A message with no stamp is taken as it comes.
+isLate(midiMessage) {
+  if (!(midiMessage.timeStamp > 0) || midiMessage.timeStamp >= this.newestDump) return false;
+  console.warn("[processCurrentData] a page from before the newest dump, ignored");
+  return true;
 }
 
 // A page past 0: 7D 6D <page>, then two bytes a setting. Page 1 completes the dump held for it.
@@ -519,6 +549,9 @@ deliverDump(processedData) {
         // still be in flight; taking it would read the bank before the one asked
         // for, and writing that back copies one preset over another.
         if (data.bankNumber !== bankNumber) return;
+        // Page 1 lost on the way: half a bank, which a backup would keep and a restore fill in
+        // with defaults. Ask again, till the time is up.
+        if (data.page0Only) { this.requestCurrentData(); return; }
         settled = true;
         clearTimeout(timer);
         nudges.forEach(clearTimeout);
