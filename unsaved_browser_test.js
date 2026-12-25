@@ -411,6 +411,29 @@ function installFake(version) {
     await settle(page);
     check(await said(page) === "" && await device(page, "d.banks[d.bank][24]") === 70, "as the minichord does: " + await said(page));
 
+    // the bank loaded again on the minichord, which holds the double tap's value itself
+    await slide(page, 24, 40);
+    await press(page, "save-to-bank-btn");
+    await calm(page);
+    await slide(page, 24, 70);
+    await slide(page, 25, 71);
+    await device(page, "d.gestureRevert()");
+    await settle(page);
+    check(await said(page) === "" && !await page.evaluate(() => unsavedEdits), "a bank loaded again on the minichord isn't taken for a double tap: " + await said(page));
+
+    // a snapshot the minichord no longer holds: it doesn't answer
+    await press(page, "snapshot-btn");
+    await device(page, "d.pushed = null");
+    await press(page, "revert-btn");
+    await page.waitForTimeout(700);
+    await press(page, "save-to-bank-btn");
+    await page.waitForTimeout(800);
+    await device(page, "d.key((d.live[35] + 1) % 12)");
+    await settle(page);
+    check(await said(page) === "1 unsaved", "after a snapshot that never came back, a key chosen 0.8 s after a save counts: " + await said(page));
+    await press(page, "load-bank-btn");
+    await calm(page);
+
     // what is done on the minichord soon after the page's own load, save or reset
     await slide(page, 24, 50);
     await press(page, "save-to-bank-btn");
@@ -516,8 +539,8 @@ function installFake(version) {
 
     // saved before a reset's report is read: the page doesn't know yet what that saved
     await slide(page, 24, 72);
-    await page.evaluate(() => { document.getElementById("reset-bank-btn").click(); document.getElementById("save-to-bank-btn").click(); });
-    check(await said(page) === "" && !await page.evaluate(() => unsaved.known), "saved on top of a reset, nothing is claimed at first: " + await said(page));
+    const claimed = await page.evaluate(() => { document.getElementById("reset-bank-btn").click(); document.getElementById("save-to-bank-btn").click(); return [unsaved.known, unsavedText()]; });
+    check(!claimed[0] && !claimed[1], "saved on top of a reset, nothing is claimed at first: " + claimed);
     await slide(page, 259, 21);
     await calm(page);
     check(await page.evaluate(() => unsaved.values[24] === device.base[24] && device.base[24] !== 72 && unsaved.changed.has(259)), "and what the bank holds is right after: " + await said(page));
@@ -731,7 +754,7 @@ function installFake(version) {
             else if (r === 12) { log.push("snapshot"); click("snapshot-btn"); }
             else if (r === 13) { log.push("back to snapshot"); click("revert-btn"); }
             else if (r === 14) { log.push("key"); device.key(n(12)); }
-            else if (r === 15) { log.push("bank button"); button = Date.now(); device.button(n(2)); }
+            else if (r === 15) { log.push("bank button"); if (device.queue.length) mixed = true; button = Date.now(); device.button(n(2)); }
             else if (r === 16) { log.push("double tap"); device.doubleTap(); }
             else if (r === 17) { await quiet(); if (device.tap) continue; const e = document.getElementById("param-200"); e.value = [24, 25, 26][n(3)]; e.dispatchEvent(new Event("change", { bubbles: true })); log.push("double tap on " + e.value); }
             else if (r === 18) { controller.setLock(a, n(2)); log.push("lock " + a); await pause(110); }
@@ -748,7 +771,7 @@ function installFake(version) {
           const is = [...unsaved.changed.values()].flatMap(c => c.addresses.map(([a]) => a));
           const wrong = [...countedParams().keys()].filter(a => currentValues[a] !== device.live[a]);
           const from = [...unsaved.changed.values()].flatMap(c => c.addresses).filter(([a, was]) => was !== device.base[a] && was !== undefined).map(([a]) => a);   // changed too soon after a load to know
-          // far behind, or randomised on top of a load or a bank button, a report can hold what was sent since it, and what the bank holds can't be told: then
+          // far behind, or a bank button and a randomise crossing, a report can hold what was sent since it, and what the bank holds can't be told: then
           // a setting may be called changed though it isn't, but none may be missed or given a wrong value
           const spare = is.filter(a => !should.includes(a));
           const ok = should.every(a => is.includes(a)) && (!spare.length || mixed && spare.every(a => unsaved.values[a] === undefined)) && !wrong.length && !from.length && unsavedEdits === is.length > 0 && unsaved.known;

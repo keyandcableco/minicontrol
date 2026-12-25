@@ -19,19 +19,23 @@ const unsaved = {
   loaded: 0,            // when the bank was loaded or saved, as near as the page knows
   taken: 0,             // when `values` came in, and
   settle: 0,            // how long after that a report still replaces them
-  older: 0,             // how many reports asked for before the wait began may still come first
+  older: 0,             // how many reports asked for before the wait began may still come first, and
+  olderTill: 0,         // until when
   prior: null,          // what the bank held as far as was known before the wait: { bank, values }
   edits: 0,             // changes made from the page, counted to tell whether there was one since
   editsTaken: 0,        // that count when the wait for `values` began
   editsAsked: 0,        // that count when a report was last asked for: a report may be older than a change made since
-  asks: [],             // when each report asked for and not yet come was asked for
+  asks: [],             // each report asked for and not yet come: [when, by which command]
   askTimer: null,
   unasked: null,        // whether one the page didn't ask for is among those in since the last was read, and
   together: 0,          // how many those are: the last stands for all of them
   page1Asked: 0,        // when page 1 was asked for, for the first of those, and
-  sent: [],             // the settings sent lately: [address, value, when]
+  page1Turn: 0,         // after how many settings sent
+  sent: [],             // the settings sent lately: [address, value, when, turn]
+  turn: 0,              // how many have been sent
   swapped: 0,           // when the snapshot was last gone back to, which changes any setting
-  shown: 0,             // what was sent up to then the last report shows
+  shown: 0,             // what was sent up to then the last report shows, and
+  shownTurn: 0,         // for its page 1, what was sent up to that turn
   askedPage1: false,    // a report came without its page 1, and another has been asked for
   tapped: new Map(),    // held by an engaged double tap: address -> { value: what it put there, under: what a save keeps }
   carried: null,        // the changes there were as the minichord went, for when it is back
@@ -120,23 +124,23 @@ function unsavedSent(address, value) {
   if (address) {
     const now = Date.now();
     if (unsaved.sent.length && now - unsaved.sent[0][2] > 2 * UNSAVED_SAVE_WAIT) unsaved.sent = unsaved.sent.filter(([, , at]) => now - at < UNSAVED_SAVE_WAIT);
-    unsaved.sent.push([address, value, now]);
+    unsaved.sent.push([address, value, now, ++unsaved.turn]);
     return;
   }
   const command = value & 127;
   if (command === 7 && controller.pendingDump) {   // a report's page 0 has just come
-    if (!unsaved.together) unsaved.page1Asked = Date.now();
+    if (!unsaved.together) { unsaved.page1Asked = Date.now(); unsaved.page1Turn = unsaved.turn; }
     reportIn();
   }
   if (command > 6 || command === 5) return;
   if (command === 6) unsaved.swapped = Date.now();
-  unsaved.asks.push(Date.now());
+  unsaved.asks.push([Date.now(), command]);
   unsaved.editsAsked = unsaved.edits;
 }
 // A report has come: one the page asked for, or the minichord's own doing. Two close together are read as one.
 function reportIn() {
   const now = Date.now();
-  unsaved.asks = unsaved.asks.filter(at => now - at < UNSAVED_ASK_LASTS);
+  unsaved.asks = unsaved.asks.filter(([at]) => now - at < UNSAVED_ASK_LASTS);
   unsaved.unasked = unsaved.asks.shift() === undefined || !!unsaved.unasked;
   unsaved.together++;
 }
@@ -156,8 +160,12 @@ function unsavedClean(how, bank = null) {
   if (how === "lost" || !controller.isConnected()) return unsavedLost();
   askNoMore();
   // the command's own is the last asked for
-  unsaved.asks = unsaved.asks.filter(at => Date.now() - at < UNSAVED_ASK_LASTS);
-  unsaved.older = Math.max(0, unsaved.asks.length - 1) + (controller.pendingDump ? 1 : 0);
+  unsaved.asks = unsaved.asks.filter(([at]) => Date.now() - at < UNSAVED_ASK_LASTS);
+  const older = unsaved.asks.slice(0, -1);
+  unsaved.older = older.length + (controller.pendingDump ? 1 : 0);
+  // a minichord started again holds no snapshot, and then doesn't answer for one (6)
+  unsaved.olderTill = controller.pendingDump || older.some(([, command]) => command !== 6) ? Date.now() + UNSAVED_SAVE_WAIT
+    : older.length ? older.at(-1)[0] + UNSAVED_ASK_LASTS : 0;
   if (unsaved.values) unsaved.prior = unsaved.known ? { bank: currentBankNumber, values: unsaved.values, doubt: unsaved.doubt } : null;
   else if (unsaved.waiting !== "loaded") unsaved.prior = null;
   unsaved.waiting = how;
@@ -168,7 +176,7 @@ function unsavedClean(how, bank = null) {
   const liveKnown = unsaved.values && !(unsaved.swapped > 0 && unsaved.swapped >= unsaved.shown);
   unsaved.values = how === "saved" && liveKnown ? copyOfLive() : null;
   // what was sent as the last report was on its way isn't in it, but is saved
-  if (unsaved.values) for (const [a, value, at] of unsaved.sent) if (at >= unsaved.shown && a in unsaved.values) unsaved.values[a] = value;
+  if (unsaved.values) for (const [a, value, at, turn] of unsaved.sent) if ((a >= controller.page_size ? turn > unsaved.shownTurn : at >= unsaved.shown) && a in unsaved.values) unsaved.values[a] = value;
   if (unsaved.values && STUTTER in unsaved.values) unsaved.values[STUTTER] = 0;
   unsaved.known = !!unsaved.values;
   unsaved.doubt = new Set();
@@ -213,11 +221,12 @@ function lacksPage1(data) {
   return data.parameters.length <= controller.page_size && Math.round(data.firmwareVersion * 100) >= controller.page1_version;
 }
 
+function olderToCome() { return unsaved.older >= 0 && Date.now() < unsaved.olderTill; }
 // Whether the first report after the page's own load, save or reset may be from just before it: one asked for
 // earlier, or a key chosen or a double tap on the minichord at that moment. If so the next one replaces it; if
 // not, whatever is reported next is a change, however soon.
 function mayBeOlder(how, newBank, before) {
-  if (unsaved.older >= 0) return true;
+  if (olderToCome()) return true;
   if (newBank) return false;
   const counted = [...countedParams().keys()].filter(a => !controller.leavesAlone(a));
   const { prior } = unsaved, held = doubleTapNow();
@@ -225,6 +234,7 @@ function mayBeOlder(how, newBank, before) {
   if (how === "saved") return tapJustIn(held, before);
   if (prior?.bank === unsaved.bank && counted.every(a => prior.values[a] === undefined || prior.doubt.has(a) || currentValues[a] === prior.values[a] || sentSince(a, currentValues[a], unsaved.since))) return false;
   if (how === "loaded") return true;
+  // a bank that differed from the factory's only there looks the same: a key chosen right after its reset isn't counted
   const moved = counted.filter(a => currentValues[a] !== before[a]);
   return moved.length > 0 && moved.every(a => a === KEY_CHOSEN || held.has(a));
 }
@@ -235,7 +245,10 @@ function unsavedReport(data, newBank, before) {
   const bank = data.bankNumber, now = Date.now(), short = lacksPage1(data);
   if (unsaved.unasked === null) reportIn();
   const { unasked, together } = unsaved;
-  unsaved.shown = (short ? now : unsaved.page1Asked || now) - UNSAVED_TRIP;
+  // the minichord takes what it is sent in order, so page 1 has what was sent before it was asked for; page 0 left a
+  // little earlier. What was sent before a change of bank went with the bank.
+  unsaved.shown = (short ? now : unsaved.page1Asked || now) - (newBank ? 0 : UNSAVED_TRIP);
+  unsaved.shownTurn = short ? unsaved.turn : unsaved.page1Turn;
   unsaved.unasked = null;
   unsaved.together = 0;
   unsaved.older -= together;   // below 0 once the one waited for can be in
@@ -258,7 +271,7 @@ function unsavedReport(data, newBank, before) {
       unsaved.doubt = new Set(how === "loaded" || how === "reset" ? controller.locks : []);
       // from its own buttons, no report of the bank before can be taken for the new one's
       unsaved.settle = !waiting || how !== "connected" && !mayBeOlder(how, newBank, before) ? 0
-        : how !== "connected" && unsaved.older >= 0 ? UNSAVED_SAVE_WAIT : UNSAVED_SETTLE[how];   // known to be on its way, or only perhaps
+        : how !== "connected" && olderToCome() ? unsaved.olderTill - now : UNSAVED_SETTLE[how];   // known to be on its way, or only perhaps
       unsaved.taken = now;
     } else if (unsaved.known && unsaved.older < 0) unsaved.settle = 0;   // that was the one waited for
     const copy = waiting === "saved" && unsaved.values || {};
@@ -302,6 +315,9 @@ function followDoubleTap(before) {
   // engaged already on connecting, and let go now: this is the setting itself
   for (const [a, value] of held) if (!unsaved.known && before[a] === value && currentValues[a] !== value && unsaved.values[a] === value) unsaved.values[a] = currentValues[a];
   if (!tapJustIn(held, before)) return;
+  // the bank loaded again on the minichord, which holds the double tap's own value there
+  const counted = [...countedParams().keys()];
+  if (unsaved.known && counted.every(a => unsavedLive(a) === unsaved.values[a]) && counted.some(a => !held.has(a) && before[a] !== currentValues[a])) return;
   const under = a => unsaved.tapped.get(a)?.value === before[a] ? unsaved.tapped.get(a).under : before[a];
   unsaved.tapped = new Map([...held].map(([a, value]) => [a, { value, under: under(a) }]));
 }
