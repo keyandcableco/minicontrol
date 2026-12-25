@@ -255,6 +255,8 @@ function updateConnectionStatus(connected, message) {
   minichord_device = connected;
   // on Android the minichord's sound through the phone stops the moment the minichord goes (listen.js)
   if (!connected && typeof listen !== "undefined") listen.lost();
+  // on its own the minichord saves what is changed on it, so the bank sheet's copy may be wrong (banks.js)
+  if (!connected && typeof bankState !== "undefined" && !bankState.stale) bankCacheStale();
   if (!isShowingNotification) {
     bubbleElement.className = connected ? 'connected' : 'disconnected';
     const bankText = currentBankNumber >= 0 ? ` | Bank ${currentBankNumber + 1}${liveName()}${unsavedEdits ? ' (unsaved changes)' : ''}` : '';
