@@ -276,7 +276,8 @@ function settleSent(now) {
     // they go in order, so with the last one there they all got there, whatever was changed since;
     // most of them, too, as one could match by chance
     if (there.length * 2 > sent.length && there[there.length - 1] === sent[sent.length - 1]) { slot.from = bank; bankState.original[bank] = values; }
-    else if (slot.from === bank) slot.from = null;
+    // its own bank with some of the changes in: the rest are still to make, and what else changed there is kept
+    else if (slot.from === bank) bankState.original[bank] = before.map((v, a) => there.includes(a) ? values[a] : v);
   }
   bankState.sent = [];
 }
@@ -345,6 +346,15 @@ async function writeBankChanges(onProgress) {
       bankState.originalNames[i] = slot.name || "";
       noteBankName(i, presetName(slot.values));
     }
+    // an answer after the last save shows the minichord was there for it
+    if (dirty.length) {
+      await controller.readBank(dirty[dirty.length - 1], 3000, true);
+      wentAway();
+    }
+  } catch (e) {
+    // the page may hear late that the minichord went: the save before the one that failed may be lost too
+    bankState.sent.slice(-2).forEach(s => { s.done = false; s.slot.dirty = true; });
+    throw e;
   } finally {
     await returnToBank(startingBank);
   }

@@ -212,6 +212,28 @@ const fails = async p => { try { await p; return ""; } catch (e) { return e.mess
   await w.run("writeBankChanges()");
   matches(w, swapped(), "a bank saved half sent is taken for neither: both are right in the end");
 
+  // some of a bank's settings got there, and the minichord saved them with a change of its own
+  w = world(); await w.start();
+  w.run(`stageSetting(${SETTING}, 7); stageSetting(${OTHER}, 9)`);
+  w.onSave = b => { if (b === 0) { w.gone(); w.banks[0][SETTING] = 7; w.banks[0][4] = 999; } };
+  await fails(w.run("writeBankChanges()"));
+  w.onSave = null; w.back();
+  await w.run("writeBankChanges()");
+  should = w.was.map(b => { b = b.slice(); b[SETTING] = 7; b[OTHER] = 9; return b; }); should[0][4] = 999;
+  matches(w, should, "a bank with some of the settings in gets the rest, and keeps its own change");
+
+  // the last save lost, and the page told of the unplug only later
+  for (const at of [1, 0]) {
+    w = world(); await w.start();
+    w.run("moveBankSlot(0, 1)");
+    w.onSave = b => { if (b === at) w.run("controller").plugged = false; };
+    check(await fails(w.run("writeBankChanges()")) !== "", "bank " + (at + 1) + "'s save lost and heard of late: not taken as written");
+    check(w.run("onlyHere().includes(1)"), "and bank 1 is named as maybe only in the sheet");
+    w.onSave = null; w.gone(); w.back();
+    await w.run("writeBankChanges()");
+    matches(w, swapped(), "then finished: neither bank is lost");
+  }
+
   // stopped twice, then the row taken back
   w = world(); await w.start();
   w.run(`stageSetting(${SETTING}, 7)`);
