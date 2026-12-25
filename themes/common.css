@@ -28,9 +28,11 @@
   --text-primary: var(--t-ink);
 }
 
-/* the bank sheet, drawn on the page's colour; a theme whose ink is for its panels rather than its
-   page (choir and omnichord: dark ink on parchment, over dark wood) gives it the parchment */
+/* the bank sheet and the note on what is unsaved, drawn on the page's colour; a theme whose ink is
+   for its panels rather than its page (choir and omnichord: dark ink on parchment, over dark wood)
+   gives them the parchment */
 [data-themed] .bank-sheet-card,
+[data-themed] #unsaved-note,
 [data-themed] .minishop-sheet { --background-color: var(--t-sheet, var(--t-page)); }
 
 [data-themed] body {

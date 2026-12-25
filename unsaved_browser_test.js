@@ -516,6 +516,29 @@ function installFake(version) {
       check(!bad.unmarked.length, `every changed setting has a mark: ` + bad.unmarked);
       check(!bad.lost.length, `and can be opened from the note: ` + bad.lost);
       check(!bad.wide.length, `${viewport.width} wide: no sheet scrolls sideways for the marks: ` + bad.wide);
+      // the note, the count and the marks can be read in every theme, each on what is drawn behind it: 3 to 1, as
+      // the dark theme's own bubble is 3.3 and the stage theme, dim on purpose, is 4
+      const faint = await page.evaluate(async () => {
+        const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+        const rgba = colour => { c.clearRect(0, 0, 1, 1); c.fillStyle = colour; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
+        const light = ([r, g, b]) => [r, g, b].map(v => v / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const behind = e => { for (; e; e = e.parentElement) { const s = getComputedStyle(e), g = /gradient/.test(s.backgroundImage) && s.backgroundImage.match(/rgba?\([^)]*\)/);
+          for (const colour of [g && g[0], s.backgroundColor]) if (colour && rgba(colour)[3] > 200) return rgba(colour); } return [255, 255, 255]; };
+        const contrast = e => { const [a, b] = [light(rgba(getComputedStyle(e).color)), light(behind(e))]; return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
+        const out = [], note = document.getElementById("unsaved-note");
+        for (const theme of themeList()) {
+          setTheme(theme, false);
+          note.showPopover();
+          await new Promise(r => setTimeout(r, 350));
+          for (const at of ["#unsaved-note p", ".unsaved-places button", "#unsaved-count", ".tool-buttons .saved-mark", ".tool-buttons .saved-mark button", "#effects-sheet .saved-mark", "#effects-sheet .saved-mark button"]) {
+            const e = document.querySelector(at), n = e ? contrast(e) : 0;
+            if (n < 3) out.push(`${theme} ${at} ${n.toFixed(1)}`);
+          }
+          note.hidePopover();
+        }
+        return out;
+      });
+      check(!faint.length, "readable in every theme: " + faint.join(" | "));
       await page.context().close();
     }
 
