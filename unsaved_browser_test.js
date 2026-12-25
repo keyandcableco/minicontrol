@@ -122,7 +122,7 @@ function installFake(version) {
   const pick = (page, a, v) => page.evaluate(([a, v]) => { const e = document.getElementById("param-" + a); e.value = v; e.dispatchEvent(new Event("change", { bubbles: true })); }, [a, v]);
   const press = (page, id) => page.evaluate(id => document.getElementById(id).click(), id);
   const target = (page, b) => page.evaluate(b => { const s = document.getElementById("bank_number_selection"); s.value = b; s.dispatchEvent(new Event("change", { bubbles: true })); }, b);
-  const revert = (page, a) => page.evaluate(a => { document.querySelector(`.saved-mark[data-change="${a}"] button`).click(); }, a);
+  const revert = (page, a) => page.evaluate(a => { document.querySelector(`.saved-mark[data-change="${a}"] button`)?.click(); }, a);
   const device = (page, code) => page.evaluate(code => new Function("d", "return " + code)(window.device), code);
 
   if (PART === "all" || PART === "steps") {
@@ -391,6 +391,152 @@ function installFake(version) {
     await settle(page);
     check(await device(page, "d.live[24]") === 40 && await said(page) === "1 unsaved", "a double tap's value come back from a snapshot is a change: " + await said(page));
 
+    // a double tap over a change of its own setting: a save keeps what is under it
+    await press(page, "load-bank-btn");
+    await calm(page);
+    await slide(page, 24, 70);
+    await device(page, "d.doubleTap()");
+    await settle(page);
+    check(await device(page, "d.live[24]") === 40 && await said(page) === "1 unsaved" && await page.evaluate(() => unsavedEdits), "a double tap over a change doesn't hide it: " + await said(page));
+    await revert(page, 24);
+    await settle(page);
+    await device(page, "d.doubleTap()");
+    await settle(page);
+    check(await said(page) === "" && await device(page, "d.live[24] === d.banks[d.bank][24]"), "which reverts, and stays so when the double tap ends: " + await said(page));
+    await slide(page, 24, 70);
+    await device(page, "d.doubleTap()");
+    await settle(page);
+    await press(page, "save-to-bank-btn");
+    check(await said(page) === "" && await page.evaluate(() => unsaved.values[24]) === 70, "saved while it is on, what is under it is saved");
+    await settle(page);
+    check(await said(page) === "" && await device(page, "d.banks[d.bank][24]") === 70, "as the minichord does: " + await said(page));
+
+    // what is done on the minichord soon after the page's own load, save or reset
+    await slide(page, 24, 50);
+    await press(page, "save-to-bank-btn");
+    await calm(page);
+    for (const [id, what] of [["load-bank-btn", "a load"], ["save-to-bank-btn", "a save"], ["reset-bank-btn", "a reset"]]) for (const wait of [40, 120, 300]) {
+      await press(page, id);
+      await settle(page);
+      await page.waitForTimeout(wait);
+      await device(page, "d.key((d.live[35] + 1) % 12)");
+      await settle(page);
+      check(await said(page) === "1 unsaved" && await page.evaluate(() => unsaved.values[35] === device.banks[device.bank][35]), `a key chosen ${wait} ms after ${what} is a change: ` + await said(page));
+    }
+    await press(page, "load-bank-btn");
+    await calm(page);
+    await pick(page, 200, 24);
+    await slide(page, 201, 45);
+    await slide(page, 24, 50);
+    for (const wait of [40, 120, 300]) {
+      await press(page, "save-to-bank-btn");
+      await settle(page);
+      await page.waitForTimeout(wait);
+      await device(page, "d.doubleTap()");
+      await settle(page);
+      const on = await said(page);
+      await device(page, "d.doubleTap()");
+      await settle(page);
+      check(on === "" && await said(page) === "" && await page.evaluate(() => unsaved.values[24]) === 50, `a double tap ${wait} ms after a save isn't one, on or off: ${on}|` + await said(page));
+    }
+    // and just before it, its report crossing the click
+    await device(page, "d.delay = 12");
+    for (const [id, what] of [["load-bank-btn", "a load"], ["save-to-bank-btn", "a save"], ["reset-bank-btn", "a reset"]]) for (const hand of ["d.key((d.live[35] + 1) % 12)", "d.doubleTap()"]) {
+      await calm(page);
+      await page.evaluate(async ([hand, id]) => { new Function("d", hand)(device); await new Promise(r => setTimeout(r, 6)); document.getElementById(id).click(); }, [hand, id]);
+      await calm(page);
+      check(await said(page) === "" && await page.evaluate(() => [...countedParams().keys()].every(a => unsaved.values[a] === device.base[a])), `${hand} just before ${what}: what the bank holds is right: ` + await said(page));
+    }
+    await device(page, "d.delay = 3");
+
+    // set twice as a report is on its way, which has the first value, and saved at once
+    await press(page, "load-bank-btn");
+    await calm(page);
+    await page.evaluate(async () => {
+      const set = v => { const e = document.getElementById("param-259"); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); }, sent = controller.onSent;
+      controller.onSent = (a, v) => { if (!a && (v & 127) === 7) { controller.onSent = sent; setTimeout(() => set(13), 1); } sent(a, v); };
+      controller.requestCurrentData();
+      set(59);
+      await new Promise(r => setTimeout(r, 60));
+      window.__held = currentValues[259];
+      document.getElementById("save-to-bank-btn").click();
+      window.__saved = unsaved.values[259];
+    });
+    await calm(page);
+    check(await page.evaluate(() => __saved) === 13 && await device(page, "d.banks[d.bank][259]") === 13 && await said(page) === "", "saved as a report crossed the change, the value sent last is the saved one: " + await page.evaluate(() => [__held, __saved]));
+
+    // a lock hides what the bank holds, after a reset as after a load
+    await press(page, "load-bank-btn");
+    await calm(page);
+    for (const id of ["load-bank-btn", "reset-bank-btn"]) {
+      await slide(page, 25, 20);
+      await page.evaluate(() => controller.setLock(25, true));
+      await page.waitForTimeout(150);
+      await press(page, id);
+      await calm(page);
+      await page.evaluate(() => controller.setLock(25, false));
+      await page.waitForTimeout(150);
+      await slide(page, 25, 30);
+      const mark = await page.evaluate(() => document.querySelector('.saved-mark[data-change="25"]')?.textContent);
+      check(/^was: /.test(mark), "locked through " + id + ", what the bank holds isn't claimed: " + mark);
+    }
+
+    // a preset sent as a bank button's report comes in
+    await press(page, "load-bank-btn");
+    await calm(page);
+    for (const busy of [0, 150]) {
+      await page.evaluate(busy => { device.button(true); for (const end = Date.now() + busy; Date.now() < end;); document.getElementById("randomise_btn").click(); }, busy);
+      await page.waitForTimeout(400);
+      await settle(page);
+      const missed = await page.evaluate(() => { const is = [...unsaved.changed.values()].flatMap(c => c.addresses.map(([a]) => a)); return [...countedParams().keys()].filter(a => !controller.leavesAlone(a) && device.live[a] !== device.base[a] && !is.includes(a)); });
+      check(!missed.length && await page.evaluate(() => unsavedEdits), `randomised with a bank button's report on its way (${busy}), none is missed: ` + missed);
+    }
+
+    // and the other way round: a bank button while the preset is still being taken in
+    for (const wait of [20, 80, 130]) {
+      await press(page, "load-bank-btn");
+      await calm(page);
+      await page.evaluate(async wait => { document.getElementById("randomise_btn").click(); await new Promise(r => setTimeout(r, wait)); device.button(true); }, wait);
+      await page.waitForTimeout(400);
+      await settle(page);
+      const [missed, after] = await page.evaluate(() => { const is = [...unsaved.changed.values()].flatMap(c => c.addresses.map(([a]) => a)), differ = [...countedParams().keys()].filter(a => !controller.leavesAlone(a) && device.live[a] !== device.base[a]); return [differ.filter(a => !is.includes(a)), differ.length]; });
+      check(!missed.length, `a bank button ${wait} ms into a preset being sent: of ${after} settings that came after it none is missed: ` + missed);
+    }
+
+    // back to the snapshot before a reset's report is read
+    await press(page, "load-bank-btn");
+    await calm(page);
+    await slide(page, 24, 71);
+    await press(page, "snapshot-btn");
+    await page.evaluate(() => { document.getElementById("reset-bank-btn").click(); document.getElementById("revert-btn").click(); });
+    await calm(page);
+    check(await device(page, "d.live[24] === 71 && d.base[24] !== 71") && await page.evaluate(() => unsavedEdits && unsaved.changed.has(24) && unsaved.values[24] !== 71), "back to the snapshot on top of a reset, the change isn't missed: " + await said(page));
+    await press(page, "load-bank-btn");
+    await calm(page);
+
+    // saved before a reset's report is read: the page doesn't know yet what that saved
+    await slide(page, 24, 72);
+    await page.evaluate(() => { document.getElementById("reset-bank-btn").click(); document.getElementById("save-to-bank-btn").click(); });
+    check(await said(page) === "" && !await page.evaluate(() => unsaved.known), "saved on top of a reset, nothing is claimed at first: " + await said(page));
+    await slide(page, 259, 21);
+    await calm(page);
+    check(await page.evaluate(() => unsaved.values[24] === device.base[24] && device.base[24] !== 72 && unsaved.changed.has(259)), "and what the bank holds is right after: " + await said(page));
+    await press(page, "load-bank-btn");
+    await calm(page);
+
+    // a load that never happens
+    await press(page, "load-bank-btn");
+    await calm(page);
+    await target(page, await page.evaluate(() => (currentBankNumber + 1) % 12));
+    await page.evaluate(() => { const send = controller.device.send; controller.device.send = () => {}; document.getElementById("load-bank-btn").click(); controller.device.send = send; });
+    await slide(page, 24, 55);
+    await page.waitForTimeout(3100);
+    await device(page, "d.key(4)");
+    await settle(page);
+    check(await page.evaluate(() => unsavedEdits), "a load that never came: what was changed meanwhile is still worth a warning: " + await said(page));
+    await press(page, "load-bank-btn");
+    await calm(page);
+
     // straight after a bank is loaded
     await press(page, "load-bank-btn");
     await calm(page);
@@ -530,6 +676,7 @@ function installFake(version) {
           setTheme(theme, false);
           note.showPopover();
           await new Promise(r => setTimeout(r, 350));
+          for (let k = 0; k < 100 && [...document.querySelectorAll('link[rel="stylesheet"]')].some(l => !l.sheet); k++) await new Promise(r => setTimeout(r, 20));
           for (const at of ["#unsaved-note p", ".unsaved-places button", "#unsaved-count", ".tool-buttons .saved-mark", ".tool-buttons .saved-mark button", "#effects-sheet .saved-mark", "#effects-sheet .saved-mark button"]) {
             const e = document.querySelector(at), n = e ? contrast(e) : 0;
             if (n < 3) out.push(`${theme} ${at} ${n.toFixed(1)}`);
@@ -563,16 +710,17 @@ function installFake(version) {
           const behind = start % 4 === 0;
           device.delay = 1 + n(12); device.pace = behind ? 1 : 10;
           bank(n(12)); click("load-bank-btn"); await quiet(); await pause(650);
-          let bankMoved = 0, handed = 0, mixed = behind;
+          let bankMoved = 0, button = 0, handed = 0, mixed = behind;
           for (let i = 0; i < 25; i++) {
             const r = n(22), a = SLIDERS[n(SLIDERS.length)];
-            // a hand on the minichord may cross a change made here, but no one is within half a second of the page's own load
+            // a hand on the minichord may cross a change made here, but no one has the other on the page's own load within a tenth of a second
             const hand = r >= 14 && r <= 16;
-            if (hand) await pause(Math.max(0, bankMoved + 550 - Date.now()));
+            if (hand) await pause(Math.max(0, bankMoved + 100 - Date.now()));
             // the minichord answering one thing as a double tap changes another can't be told from a change
             if (r === 16) await quiet();
             const moves = r >= 9 && r <= 11 || r === 13 || r === 21;
             if (moves && Date.now() - handed < 100) await pause(100);
+            if (moves || r === 20) await pause(Math.max(0, bankMoved + 100 - Date.now()));   // nor clicks two of these faster
             if (moves) bankMoved = Date.now();
             if (hand) { await pause(Math.max(0, handed + 100 - Date.now())); handed = Date.now(); }
             if (r < 7) { const e = document.getElementById("param-" + a); e.value = +e.min + n(e.max - e.min + 1); e.dispatchEvent(new Event("input", { bubbles: true })); log.push(`set ${a} ${e.value}`); }
@@ -583,23 +731,24 @@ function installFake(version) {
             else if (r === 12) { log.push("snapshot"); click("snapshot-btn"); }
             else if (r === 13) { log.push("back to snapshot"); click("revert-btn"); }
             else if (r === 14) { log.push("key"); device.key(n(12)); }
-            else if (r === 15) { log.push("bank button"); device.button(n(2)); }
+            else if (r === 15) { log.push("bank button"); button = Date.now(); device.button(n(2)); }
             else if (r === 16) { log.push("double tap"); device.doubleTap(); }
             else if (r === 17) { await quiet(); if (device.tap) continue; const e = document.getElementById("param-200"); e.value = [24, 25, 26][n(3)]; e.dispatchEvent(new Event("change", { bubbles: true })); log.push("double tap on " + e.value); }
             else if (r === 18) { controller.setLock(a, n(2)); log.push("lock " + a); await pause(110); }
-            else if (r === 20) { log.push("randomise"); if (Date.now() - bankMoved < 300) mixed = true; handed = Date.now() + (behind ? 2000 : 250); click("randomise_btn"); await pause(60); }
-            else if (r === 21) { log.push("backup"); const done = backupAllBanks(); if (n(2)) await done; else { await pause(n(150)); await device.unplug(); await done.catch(() => {}); log.push("unplugged"); await device.replug(); await pause(400); await quiet(); bank(n(12)); click("load-bank-btn"); } bankMoved = Date.now(); }
+            else if (r === 20) { log.push("randomise"); if (Date.now() - Math.max(bankMoved, button) < 300) mixed = true; handed = Date.now() + (behind ? 2000 : 250); click("randomise_btn"); await pause(60); }
+            else if (r === 21) { log.push("backup"); const done = backupAllBanks(); if (n(2)) await done.catch(async () => { log.push("timed out"); await quiet(); click("load-bank-btn"); }); else { await pause(n(150)); await device.unplug(); await done.catch(() => {}); log.push("unplugged"); await device.replug(); await pause(400); await quiet(); bank(n(12)); click("load-bank-btn"); } bankMoved = Date.now(); }
             else { await quiet(); log.push("quiet"); }
             if (r === 16) await quiet();
             if (n(3) === 0) await pause(n(40));
           }
           await quiet(); await pause(130); await quiet();
-          const held = new Map((device.tap || []).filter(t => device.live[t.a] === t.applied).map(t => [t.a, t.applied]));
-          const should = [...countedParams().keys()].filter(a => !device.locks.has(a) && a !== 244 && a !== 384 && !held.has(a) && device.live[a] !== device.base[a]);
+          // a double tap that is on is no change, but one under it is
+          const under = new Map((device.tap || []).filter(t => device.live[t.a] === t.applied).map(t => [t.a, t.saved]));
+          const should = [...countedParams().keys()].filter(a => !device.locks.has(a) && a !== 244 && a !== 384 && (under.has(a) ? under.get(a) : device.live[a]) !== device.base[a]);
           const is = [...unsaved.changed.values()].flatMap(c => c.addresses.map(([a]) => a));
           const wrong = [...countedParams().keys()].filter(a => currentValues[a] !== device.live[a]);
           const from = [...unsaved.changed.values()].flatMap(c => c.addresses).filter(([a, was]) => was !== device.base[a] && was !== undefined).map(([a]) => a);   // changed too soon after a load to know
-          // far behind, or randomised on top of a load, a report can hold what was sent since it, and what the bank holds can't be told: then
+          // far behind, or randomised on top of a load or a bank button, a report can hold what was sent since it, and what the bank holds can't be told: then
           // a setting may be called changed though it isn't, but none may be missed or given a wrong value
           const spare = is.filter(a => !should.includes(a));
           const ok = should.every(a => is.includes(a)) && (!spare.length || mixed && spare.every(a => unsaved.values[a] === undefined)) && !wrong.length && !from.length && unsavedEdits === is.length > 0 && unsaved.known;
