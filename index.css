@@ -2371,7 +2371,10 @@
       }
       #connection-text {
         font-size: 1em;
+        flex: 1 1 9em;
       }
+      #notification-bubble { flex-wrap: wrap; }   /* a long count goes under a long name */
+      #notification-bubble #dot { align-self: flex-start; }
       .toolbar {
         gap: 12px 20px;
       }

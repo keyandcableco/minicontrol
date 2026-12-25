@@ -1325,7 +1325,7 @@ function renderSheet() {
   const offline = !controller.isConnected();
   body.innerHTML = (offline ? `<p class="cs-offline">Connect the minichord to change these.</p>` : '') + sheetBody(sheetControl);
   body.querySelectorAll('input[type="range"]').forEach(paintSlider);
-  paintMarks(true);   // unsaved.js
+  if (sheet.matches(':popover-open')) paintMarks(true);   // unsaved.js
 }
 
 function openControlSheet(key) {
@@ -1335,8 +1335,8 @@ function openControlSheet(key) {
   sheetControl = key;
   pickingFor = null;
   pickQuery = '';
-  renderSheet();
   if (!sheet.matches(':popover-open')) sheet.showPopover();
+  renderSheet();
 }
 
 // what a sheet's switch or list sets its setting to; one of a setting's switches, the rest kept

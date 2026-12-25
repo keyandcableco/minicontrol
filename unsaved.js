@@ -13,19 +13,34 @@ const unsaved = {
   values: null,         // the settings to compare with, by address; null while there are none
   known: false,         // whether they are what the bank holds, or only how things were on connecting
   doubt: new Set(),     // locked as the bank loaded, so what the bank itself holds there didn't show
-  waiting: "connected", // what the next report follows: "connected", "loaded" or "saved"; null when it is none of them
+  waiting: "connected", // what the next report follows: "connected", "loaded", "saved" or "reset"; null when it is none of them
+  bank: null,           // the bank that one will be of, where the page knows
   since: 0,             // when that wait began
-  taken: 0,             // when `values` came in
+  loaded: 0,            // when the bank was loaded or saved, as near as the page knows
+  taken: 0,             // when `values` came in, and
+  settle: 0,            // how long after that a report still replaces them
   edits: 0,             // changes made from the page, counted to tell whether there was one since
-  editsTaken: 0,        // that count when `values` came in, or when the wait began
-  asked: null,          // that count when another report was asked for, to see a change the last one missed
+  editsTaken: 0,        // that count when the wait for `values` began
+  editsAsked: 0,        // that count when a report was last asked for: a report may be older than a change made since
+  asks: [],             // when each report asked for and not yet come was asked for
+  askTimer: null,
+  unasked: null,        // whether one the page didn't ask for is among those in since the last was read, and
+  together: 0,          // how many those are: the last stands for all of them
+  page1Asked: 0,        // when a report's page 1 was asked for, and
+  sent: [],             // the settings sent lately: [address, value, when]
+  askedPage1: false,    // a report came without its page 1, and another has been asked for
   tapped: new Map(),    // held by an engaged double tap: address -> the value it put there
   carried: null,        // the changes there were as the minichord went, for when it is back
   changed: new Map(),   // what differs now: see changesNow
   painted: "",
 };
-const UNSAVED_SETTLE = 600;      // ms: a report asked for just before a load can come in just ahead of the load's own
-const UNSAVED_SAVE_WAIT = 3000;  // ms: how long a save's own report is waited for
+// ms: a report of the same bank from just before a load can come in just ahead of the load's own, which then
+// replaces it. A save and a reset write to flash first, so theirs come later.
+const UNSAVED_SETTLE = { connected: 600, loaded: 150, saved: 500, reset: 500 };
+const UNSAVED_SAVE_WAIT = 3000;  // ms: how long a load's or a save's own report is waited for
+const UNSAVED_ASK_AFTER = 150;   // ms: another report is asked for once changes have stopped this long
+const UNSAVED_TRIP = 100;        // ms: what a report takes to come, at most
+const UNSAVED_ASK_LASTS = 1000;  // ms: how long one asked for is expected
 const DOUBLE_TAPS = [[200, 201], [209, 210], [211, 212]];   // each pair's target and value
 const RHYTHM_STEPS = 16;
 
@@ -72,8 +87,9 @@ function changesNow() {
 // Work it out again: after any change here, and any report from the minichord
 function refreshUnsaved() {
   unsaved.changed = changesNow();
-  // between a load and its report there is nothing to compare with: a change made then is taken as one
-  if (unsaved.values) unsavedEdits = unsaved.changed.size > 0;
+  // between a load and its report there is nothing to compare with: a change made then is taken as one. So is
+  // one the last report was too early for, till the next shows it.
+  if (unsaved.values) unsavedEdits = unsaved.changed.size > 0 || (unsaved.askTimer !== null && unsaved.edits !== unsaved.editsAsked);
   if (!unsavedEdits) handEdits = false;
   paintUnsaved();
 }
@@ -82,13 +98,49 @@ function refreshUnsaved() {
 function unsavedChange() {
   unsaved.edits++;
   if (!unsaved.values) unsavedEdits = true;
+  if (unsaved.askTimer !== null) askSoon();
   refreshUnsaved();
 }
 
+// The page sent something (the controller tells): a command, some of which the minichord answers with a report,
+// or a setting
+function unsavedSent(address, value) {
+  if (address) {
+    const now = Date.now();
+    if (unsaved.sent.length && now - unsaved.sent[0][2] > 2 * UNSAVED_SAVE_WAIT) unsaved.sent = unsaved.sent.filter(([, , at]) => now - at < UNSAVED_SAVE_WAIT);
+    unsaved.sent.push([address, value, now]);
+    return;
+  }
+  const command = value & 127;
+  if (command === 7) { unsaved.page1Asked = Date.now(); reportIn(); }   // a report's page 0 has just come
+  if (command > 6 || command === 5) return;
+  unsaved.asks.push(Date.now());
+  unsaved.editsAsked = unsaved.edits;
+}
+// A report has come: one the page asked for, or the minichord's own doing. Two close together are read as one.
+function reportIn() {
+  const now = Date.now();
+  unsaved.asks = unsaved.asks.filter(at => now - at < UNSAVED_ASK_LASTS);
+  unsaved.unasked = unsaved.asks.shift() === undefined || !!unsaved.unasked;
+  unsaved.together++;
+}
+function askSoon() {
+  clearTimeout(unsaved.askTimer);
+  unsaved.askTimer = setTimeout(() => { unsaved.askTimer = null; controller.requestCurrentData(); }, UNSAVED_ASK_AFTER);
+}
+function askNoMore() {
+  clearTimeout(unsaved.askTimer);
+  unsaved.askTimer = null;
+}
+
 // The page has just loaded, saved or reset a bank: its report will be what the bank holds. After a save
-// the live settings already are, so there is something to compare with meanwhile.
-function unsavedClean(how) {
+// the live settings already are, so there is something to compare with meanwhile. "lost": it tried to load one,
+// and the minichord didn't answer.
+function unsavedClean(how, bank = null) {
+  if (how === "lost" || !controller.isConnected()) return unsavedLost();
+  askNoMore();
   unsaved.waiting = how;
+  unsaved.bank = bank;
   unsaved.since = Date.now();
   unsaved.editsTaken = unsaved.edits;
   unsaved.values = how === "saved" ? copyOfLive() : null;
@@ -117,71 +169,99 @@ function unsavedLost() {
   unsaved.values = null;
   unsaved.known = false;
   unsaved.waiting = "connected";
-  unsaved.asked = null;
+  unsaved.bank = null;
+  unsaved.editsTaken = unsaved.edits;
+  unsaved.asks = [];
+  unsaved.unasked = null;
+  unsaved.together = 0;
+  askNoMore();
   unsaved.tapped.clear();
   unsaved.changed = new Map();
   paintUnsaved();
 }
 
+// Settings from 256 on come in a page of their own, which can be lost or held back (a kit upload holds the ask
+// for it): the report then comes without them.
+function lacksPage1(data) {
+  return data.parameters.length <= controller.page_size && Math.round(data.firmwareVersion * 100) >= controller.page1_version;
+}
+
 // A report has come in, and currentValues holds it. `before` is what the page had, `newBank` whether the
 // minichord was on another bank then.
-function unsavedReport(bank, newBank, before) {
-  const { waiting } = unsaved;
-  const now = Date.now();
+function unsavedReport(data, newBank, before) {
+  const bank = data.bankNumber, now = Date.now(), short = lacksPage1(data);
+  if (unsaved.unasked === null) reportIn();
+  const { unasked, together } = unsaved;
+  unsaved.unasked = null;
+  unsaved.together = 0;
+  let { waiting } = unsaved, still = null;
+  if (waiting && unsaved.bank !== null && bank !== unsaved.bank && !newBank) {
+    // the bank being left, from just before the load; or, long after, the load never came to be
+    if (now - unsaved.since < UNSAVED_SAVE_WAIT) return refreshUnsaved();
+    waiting = "connected";
+  }
+  // a bank chosen on the minichord meanwhile: the page's own load is still to come
+  if (waiting && unsaved.bank !== null && bank !== unsaved.bank && newBank) { still = waiting; waiting = null; }
   const late = waiting === "saved" && now - unsaved.since > UNSAVED_SAVE_WAIT;   // a save's report that never came
-  const settling = !waiting && unsaved.asked === null && now - unsaved.taken < UNSAVED_SETTLE && unsaved.edits === unsaved.editsTaken;
+  const settling = !waiting && now - unsaved.taken < unsaved.settle && unsaved.edits === unsaved.editsTaken;
   if ((waiting && !late) || newBank || settling || !unsaved.values) {
-    if (waiting || newBank) {
+    if (!settling || newBank) {
       // its own buttons load a bank too, and report it
       const how = waiting && !late ? waiting : "loaded";
       unsaved.known = how !== "connected";
       unsaved.doubt = new Set(how === "loaded" ? controller.locks : []);
+      // from its own buttons, no report of the bank before can be taken for the new one's
+      unsaved.settle = waiting ? UNSAVED_SETTLE[how] : 0;
+      unsaved.taken = now;
     }
-    takeReport(bank);
-    // a change made since the page asked was sent too late to be in it: another report shows it
-    if (waiting && unsaved.edits !== unsaved.editsTaken) askAgain();
-    unsaved.taken = now;
-    unsaved.editsTaken = unsaved.edits;
+    const copy = waiting === "saved" ? unsaved.values : {};
+    unsaved.values = copyOfLive();
+    // Page 1 is asked for once page 0 has come, so a change there made since the load is already in it; and so
+    // is any change, when a later report has taken the place of the load's own
+    if (!settling) unsaved.loaded = waiting ? unsaved.since : unsaved.page1Asked - UNSAVED_TRIP;
+    for (const a in unsaved.values) if ((a >= controller.page_size || together > 1) && sentSince(+a, unsaved.values[a])) unsaved.values[a] = copy[a];
+    if (short) for (const a in copy) if (!(a in unsaved.values)) unsaved.values[a] = copy[a];
+    unsaved.tapped.clear();
+    if (unsaved.known || unsaved.carried?.bank !== bank) unsaved.carried = null;
+    for (const [a, was, live] of unsaved.carried?.entries || []) if (currentValues[a] === live) unsaved.values[a] = was;
   } else {
-    followDoubleTap(before);
-    if (unsaved.asked !== null && unsaved.asked !== unsaved.edits) askAgain();
-    else unsaved.asked = null;
-    // page 1 missing from the report kept, and here now
-    for (const a of countedParams().keys()) {
-      if (unsaved.values[a] === undefined && before[a] === undefined && currentValues[a] !== undefined) unsaved.values[a] = currentValues[a];
-    }
+    if (short) for (const a in before) if (a >= controller.page_size && currentValues[a] === undefined) currentValues[a] = before[a];
+    if (unasked) followDoubleTap(before);
+    for (const [a, value] of unsaved.tapped) if (currentValues[a] !== value) unsaved.tapped.delete(a);
+    for (const a in currentValues) knownNow(a, before[a], currentValues[a]);
   }
-  unsaved.waiting = null;
+  unsaved.waiting = still;
+  // it may be from before the last change made here, and then doesn't show it: another will
+  if (unsaved.edits !== unsaved.editsAsked || (short && !unsaved.askedPage1)) askSoon();
+  unsaved.askedPage1 = short;
   refreshUnsaved();
 }
 
-function takeReport(bank) {
-  unsaved.values = copyOfLive();
-  unsaved.tapped.clear();
-  if (unsaved.known) unsaved.carried = null;
-  else if (unsaved.carried && unsaved.carried.bank === bank) {
-    for (const [a, was, live] of unsaved.carried.entries) if (currentValues[a] === live) unsaved.values[a] = was;
-  }
+// a setting the report to compare with came without, here now and not changed from here meanwhile
+function knownNow(a, before, value) {
+  if (unsaved.values && unsaved.values[a] === undefined && before === undefined && !sentSince(+a, value)) unsaved.values[a] = value;
+}
+// whether a value the minichord reports is one sent to it since the bank was loaded
+function sentSince(address, value) {
+  return unsaved.sent.some(([a, v, at]) => a === address && v === value && at >= unsaved.loaded);
 }
 
-function askAgain() {
-  unsaved.asked = unsaved.edits;
-  controller.requestCurrentData();
-}
-
-// A double tap swaps a setting's value till the next one, and the minichord reports it as any other change.
-// A setting that has just gone to a double tap's own value is held by it.
+// A double tap swaps its settings' values till the next one, and the minichord reports it by itself, as it does
+// a change of key. When all of them are at the double tap's values, and one has just gone there, it is that.
 function followDoubleTap(before) {
-  for (const [a, value] of unsaved.tapped) if (currentValues[a] !== value) unsaved.tapped.delete(a);
+  const held = new Map();
+  let gone = false;
   for (const [control, valueAt] of DOUBLE_TAPS) {
     const a = currentValues[control], p = countedParams().get(a);
-    if (!p || before[a] === currentValues[a]) continue;
+    if (!p || held.has(a)) continue;
     const scale = getFloatMultiplier(p);
     const value = Math.max(Math.round(p.min_value * scale), Math.min(Math.round(p.max_value * scale), currentValues[valueAt]));
-    if (currentValues[a] === value) unsaved.tapped.set(a, value);
+    held.set(a, value);
+    if (before[a] !== currentValues[a] && currentValues[a] === value) gone = true;
     // engaged already on connecting, and let go now: this is the setting itself
-    else if (!unsaved.known && before[a] === value && unsaved.values[a] === value) unsaved.values[a] = currentValues[a];
+    if (!unsaved.known && before[a] === value && currentValues[a] !== value && unsaved.values[a] === value) unsaved.values[a] = currentValues[a];
   }
+  if (gone && [...held].every(([a, value]) => currentValues[a] === value)) unsaved.tapped = held;
 }
 
 // ---- what the page shows ----
@@ -253,9 +333,16 @@ function changePlace(key) {
   if (!everyOn() && control?.closest(".every-only") && CONTROL_OF[key]) return controlName(CONTROL_OF[key]);
   return control?.closest("[popover]")?.querySelector("h2")?.textContent || "controls";
 }
+// a row of switches takes the focus on its first
+function focusOn(control) {
+  (control?.matches("input, select, button") ? control : control?.querySelector("input"))?.focus({ preventScroll: true });
+}
 function showChange(key) {
   document.getElementById("unsaved-note").hidePopover();
-  if (typeof key === "number") return revealSetting(key);
+  if (typeof key === "number") {
+    revealSetting(key);
+    return focusOn(sheetControlOf(key) || changeControl(key));
+  }
   const control = changeControl(key);
   for (let d = control.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
   if (key === "pattern" && !everyOn()) openSheet(control.closest("[popover]").id.replace(/-sheet$/, ""));
@@ -284,7 +371,7 @@ function savedMark(key, change, after) {
       if (!revertChange(key)) return;
       if (inSheet) renderSheet();
       // the button that had the focus is gone
-      (inSheet ? sheetControlOf(key) : changeControl(key))?.focus({ preventScroll: true });
+      focusOn(inSheet ? sheetControlOf(key) : changeControl(key));
     });
     mark.append(" ", revert);
   }
@@ -293,7 +380,8 @@ function savedMark(key, change, after) {
 
 // a setting's control in the sheet of one of the drawing's controls, which is drawn anew each time
 function sheetControlOf(key) {
-  return document.querySelector(`#controls-sheet-body [data-set="${key}"], #controls-sheet-body [data-pick="${key}"]`);
+  if (!document.getElementById("controls-sheet")?.matches(":popover-open")) return null;
+  return document.getElementById("controls-sheet-body").querySelector(`[data-set="${key}"], [data-pick="${key}"]`);
 }
 
 // `again` when what they hang on has been drawn anew. A line under its row, so no control changes size (the
@@ -320,7 +408,7 @@ function paintMarks(again) {
     const count = document.createElement("span");
     count.className = "saved-count";
     count.textContent = unsaved.known ? `${n} unsaved` : `${n} changed`;
-    details.querySelector(":scope > summary")?.append(" ", count);
+    details.querySelector(":scope > summary")?.append(count);
   }
 }
 document.addEventListener("pointerdown", () => { unsavedPointer = true; }, true);
@@ -344,10 +432,9 @@ function revertChange(key) {
     currentValues[a] = tempValues[a] = was;
     controller.sendParameter(a, was);
   }
-  unsaved.edits++;
   if (key === "name") showPresetName();
   updateUI(currentBankNumber);
-  refreshUnsaved();
+  unsavedChange();
   refreshStatus();
   return true;
 }

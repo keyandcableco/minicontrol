@@ -382,9 +382,9 @@ function markEdited(byHand = true) {
   unsavedChange();
 }
 
-// the live settings are now what a bank holds: "saved", or "loaded" (a reset loads the bank too)
-function markClean(how = "loaded") {
-  unsavedClean(how);
+// the live settings are now what this bank holds: "loaded", "saved" or "reset" (unsaved.js)
+function markClean(how, bank) {
+  unsavedClean(how, bank);
   refreshStatus();
 }
 
@@ -843,7 +843,7 @@ function handleDataReceived(data) {
     }
   });
   applyOverrideDefaults(currentValues);
-  unsavedReport(data.bankNumber, currentBankNumber >= 0 && data.bankNumber !== currentBankNumber, before);
+  unsavedReport(data, currentBankNumber >= 0 && data.bankNumber !== currentBankNumber, before);
   if (!unsavedEdits) noteBankName(data.bankNumber, presetName(currentValues));
   paintBankNames();
   showPresetName();
@@ -888,6 +888,7 @@ function handlePage(values) {
   values.forEach((value, sysex) => {
     const param = findParameterBySysex(sysex);
     if (!param || currentValues[sysex] === value) return;
+    knownNow(sysex, currentValues[sysex], value);   // come late: not a change
     currentValues[sysex] = value;
     applyUIValue(param, value);
     changed = true;
@@ -1183,6 +1184,7 @@ async function initialize() {
   controller.onDataReceived = handleDataReceived;
   controller.onPage = handlePage;
   controller.onLocks = paintLocks;
+  controller.onSent = unsavedSent;
   const connected = await controller.initialize();
   if (connected) loadBankSettings(0);
   document.getElementById("theme-select")?.addEventListener("change", e => setTheme(e.target.value));
@@ -1205,7 +1207,7 @@ function saveToTargetBank() {
   controller.saveCurrentSettings(saveBank);
   noteBankName(saveBank, presetName(currentValues));   // the live sound's name goes with it
   bankCacheStale();
-  markClean("saved");
+  markClean("saved", saveBank);
   showNotification(saveBank === currentBankNumber ? `Saved to bank ${saveBank + 1}`
     : `Saved to bank ${saveBank + 1}, and moved to it`, "success");
 }
@@ -1251,7 +1253,7 @@ document.getElementById("load-bank-btn")?.addEventListener("click", () => {
   // the minichord reports the bank's settings back by itself once it has loaded it
   controller.sendSysEx([0, 0, 4, bank]);
   snapshotBank = -1; // loading a bank drops the snapshot
-  markClean();
+  markClean("loaded", bank);
   showNotification(`Loaded bank ${bank + 1}`, "success");
 });
 
@@ -1285,6 +1287,7 @@ document.getElementById("revert-btn")?.addEventListener("click", () => {
   // the minichord puts the settings back and reports them, which refreshes the page and what is unsaved
   controller.sendSysEx([0, 0, 6, 0]);
   snapshotBank = -1;
+  handEdits = true;   // what it held may have been set by hand; its report says if nothing is unsaved
   showNotification("Back to the snapshot", "success");
 });
 
@@ -1326,7 +1329,7 @@ document.getElementById("reset-bank-btn")?.addEventListener("click", () => {
   console.log(`[reset-bank-btn] Resetting bank ${bank + 1}`);
   controller.resetBank(bank);
   bankCacheStale();
-  markClean();
+  markClean("reset", bank);
   // the name was for the preset that is gone
   const names = bankNamesGet();
   names[bank] = "";
@@ -1342,7 +1345,7 @@ document.getElementById("reset-all-banks-btn")?.addEventListener("click", () => 
   console.log("[reset-all-banks-btn] Resetting all banks");
   controller.resetMemory();
   bankCacheStale();
-  markClean();
+  markClean("reset", 0);
   bankNamesSet([]);
   for (let b = 0; b < 12; b++) noteBankName(b, "");
   showNotification("Reset all banks: the minichord is on bank 1", "success");

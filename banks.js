@@ -216,11 +216,12 @@ async function readAllBanks(onProgress) {
 // Leave the minichord on the bank it was on, and let the page show it once. Every bank load on
 // the way dropped the live edits and the snapshot, so the page lets go of them too.
 async function returnToBank(bank) {
+  let loaded = false;
   if (bank >= 0 && bank < BANK_COUNT) {
-    try { await controller.readBank(bank, 3000, true); } catch (e) { }
+    try { await controller.readBank(bank, 3000, true); loaded = true; } catch (e) { }
   }
   snapshotBank = -1;
-  markClean();
+  markClean(loaded ? "loaded" : "lost", bank);
   controller.requestCurrentData();
 }
 

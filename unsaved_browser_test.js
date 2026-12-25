@@ -45,7 +45,7 @@ function installFake(version) {
     v[1] = b; v[7] = version; v[20] = (b * 30) % 360; v[2] = v[3] = 50; v[4] = v[5] = v[6] = 300 + b; for (let s = 0; s < 16; s++) v[220 + s] = (s * 7 + b) % 128; for (let a = 290; a < 302 && a < SIZE; a++) v[a] = 0; return v; };
   const d = window.device = {
     banks: Array.from({ length: 12 }, (_, b) => factory(b)), bank: 0, live: null, locks: new Map(), pushed: null, tap: null,
-    connected: false, plugged: true, queue: [], delay: 3, saves: 0, loads: 0, sent: [],
+    connected: false, plugged: true, queue: [], delay: 3, pace: 10, saves: 0, loads: 0, sent: [],
     base: null, known: false,   // the live settings after the last load, and whether there has been one since the page connected
   };
   const input = { name: "minichord Port 1", type: "input", state: "connected", onmidimessage: null }, output = { name: "minichord Port 1", type: "output", state: "connected" };
@@ -55,23 +55,26 @@ function installFake(version) {
   const page = n => { const out = n ? [0xF0, 0x7D, 0x6D, n] : [0xF0]; for (let i = 0; i < 256; i++) { const v = Math.max(0, Math.min(16383, d.live[256 * n + i])); out.push(v % 128, v >> 7); } reply([...out, 0xF7]); };
   const push = () => { if (d.connected) page(0); };
   const lockReport = () => { const all = [244, 384, ...d.locks.keys()]; reply([0xF0, 0x7D, 0x6C, all.length, ...all.flatMap(a => [a % 128, a >> 7]), 0xF7]); };
-  const load = b => { d.bank = b; d.live = d.banks[b].slice(); for (const [a, v] of d.locks) d.live[a] = v; d.live[1] = b; d.tap = null; d.loads++; d.base = d.live.slice(); d.known = d.connected; push(); };
+  const load = b => { d.bank = b; d.live = d.banks[b].slice(); for (const [a, v] of d.locks) d.live[a] = v; d.live[1] = b; d.tap = null; d.loads++; d.base = d.live.slice(); d.known = d.connected; push(); if (SIZE > 256) d.live[438] = d.base[438] = 0; };
   const save = b => { const v = d.live.slice(); if (d.tap) for (const t of d.tap) if (v[t.a] === t.applied) v[t.a] = t.saved; v[0] = 0; v[1] = b; d.banks[b] = v; d.saves++; load(b); };
   const set = (a, v) => { if (a === 385) { const at = v & 1023; if (v >= 1024) d.locks.delete(at); else d.locks.set(at, d.live[at]); return; }
     d.live[a] = v; if (d.locks.has(a)) d.locks.set(a, v); };
   const command = (c, p) => {
-    if (c === 0) page(0); else if (c === 7) { if (SIZE > 256) page(p); } else if (c === 1) { d.banks = d.banks.map((_, b) => factory(b)); load(0); }
+    if (c === 0) page(0); else if (c === 7) { if (SIZE > 256) { if (d.losePage1 > 0) d.losePage1--; else if (d.latePage1) setTimeout(() => page(p), d.latePage1); else page(p); } } else if (c === 1) { d.banks = d.banks.map((_, b) => factory(b)); load(0); }
     else if (c === 2) save(p); else if (c === 3) { d.banks[p] = factory(p); load(p); } else if (c === 4) { d.pushed = null; load(p); }
-    else if (c === 5) { if (!d.pushed || p === 1) d.pushed = d.live.slice(); } else if (c === 6) { if (d.pushed) { d.live = d.pushed.slice(); d.live[1] = d.bank; d.pushed = null; page(0); } }
+    else if (c === 5) { if (!d.pushed || p === 1) d.pushed = d.live.slice(); } else if (c === 6) { if (d.pushed) { { const own = [243, 244, 384].map(a => d.live[a]); d.live = d.pushed.slice(); if (SIZE > 256) [243, 244, 384].forEach((a, k) => { d.live[a] = own[k]; }); } d.live[1] = d.bank; d.pushed = null; page(0); } }
     else if (c === 9) { if (SIZE > 256) lockReport(); } else if (c === 10) { d.locks.clear(); lockReport(); }
   };
-  // one at a time, in order, as the firmware's loop takes them
+  // in order, as the firmware's loop takes them. The real one takes a bank's 500 settings in under 0.2 s (its
+  // bulk edit of 2026-12-25): with setTimeout's 4 ms, 10 at a time. pace 1 is a minichord far behind.
   let busy = false;
-  const next = () => { const m = d.queue.shift(); if (!m) { busy = false; return; } busy = true;
+  const next = () => { if (!d.queue.length) { busy = false; return; } busy = true; for (let k = d.queue.length > 20 ? d.pace : 1; k-- && d.queue.length;) take(d.queue.shift()); setTimeout(next, 1); };
+  const take = m => {
+    d.took?.(m);
     if (d.plugged) { if (m.length === 6 && m[0] === 0xF0) { d.connected = true; const a = m[1] + 128 * m[2], v = m[3] + 128 * m[4]; if (a) { if (a < SIZE) set(a, v); d.sent.push([a, v]); } else { command(m[3], m[4]); d.sent.push([0, m[3], m[4]]); } } }
-    setTimeout(next, d.queue.length > 20 ? 0 : 1); };
+  };
   output.send = m => { if (!d.plugged) return; d.queue.push(Array.from(m)); if (!busy) next(); };
-  d.idle = () => !busy && !d.queue.length;
+  d.idle = () => !busy && !d.queue.length && unsaved.askTimer === null;
   // by hand on the instrument
   d.button = up => { if (!d.connected && d.touched) { save(d.bank); } d.touched = false; load((d.bank + (up ? 1 : 11)) % 12); };
   d.key = k => { d.live[35] = k; if (d.locks.has(35)) d.locks.set(35, k); d.touched = true; push(); };
@@ -101,7 +104,7 @@ function installFake(version) {
     await page.addInitScript(t => { window.__parameters = t; }, fs.readFileSync(path.join(ROOT, "parameters.json"), "utf8"));
     await page.addInitScript(`(${installFake})(${version}); { const d = window.device; ${before} }`);
     await page.goto(url);
-    await page.waitForFunction(() => currentBankNumber >= 0 && unsaved.values, null, { timeout: 10000 });
+    await page.waitForFunction(() => currentBankNumber >= 0 && unsaved.values, null, { timeout: 15000 });
     await settle(page);
     return page;
   };
@@ -235,6 +238,17 @@ function installFake(version) {
       check(await device(page, "d.live[24]") === was, `and reverts to what ${what} left`);
     }
 
+    // the same in page 1, which is asked for after page 0 and so has the change in it
+    for (const [id, what, mark] of [["load-bank-btn", "a load", /^changed$/], ["save-to-bank-btn", "a save", /^saved: /]]) {
+      const was = await device(page, "d.live[259]");
+      await page.evaluate(([id, v]) => { document.getElementById(id).click(); const e = document.getElementById("param-259"); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); }, [id, was + 2]);
+      await calm(page);
+      check(await said(page) === "1 unsaved" && mark.test((await marks(page))[0]), `a page 1 change straight after ${what} is counted: ` + await marks(page));
+      await slide(page, 259, was);
+      await press(page, "load-bank-btn");
+      await calm(page);
+    }
+
     // on the instrument: a key, a bank, a double tap, its own revert
     await calm(page);
     await device(page, "d.key(4)");
@@ -338,6 +352,108 @@ function installFake(version) {
     await calm(page);
     check(await said(page) === "saved state unknown", "back with something else live, nothing is claimed: " + await said(page));
 
+    // what the last change by hand is worth: a snapshot gives it back
+    const asks = async (id, answer = true) => { await page.evaluate(a => { __asked = []; __answer = a; }, answer); await press(page, id); await page.waitForTimeout(200); await settle(page); const n = await page.evaluate(() => { __answer = true; return __asked.length; }); return n; };
+    await press(page, "load-bank-btn");
+    await calm(page);
+    await slide(page, 24, 17);
+    await press(page, "snapshot-btn");
+    check(await asks("randomise_btn") === 1, "randomise asks before it replaces a change by hand");
+    check(await asks("randomise_btn") === 0, "but not before it replaces a random one");
+    await press(page, "revert-btn");
+    await calm(page);
+    check(await asks("randomise_btn", false) === 1, "back to the snapshot, it asks again");
+
+    // a change made while a report the page didn't ask for is on its way
+    await device(page, "d.delay = 12");
+    for (const wait of [0, 4, 9, 15]) {
+      await press(page, "load-bank-btn");
+      await calm(page);
+      const was = await device(page, "d.live[25]");
+      await page.evaluate(async ([wait, v]) => { device.key((device.live[35] + 1) % 12); await new Promise(r => setTimeout(r, wait)); const e = document.getElementById("param-25"); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); }, [wait, was + 3]);
+      await settle(page);
+      check(await said(page) === "2 unsaved" && await page.evaluate(() => currentValues[25]) === was + 3, `a change ${wait} ms after a key chosen on the minichord isn't lost: ` + await said(page));
+    }
+    await device(page, "d.delay = 3");
+
+    // a setting that comes to a double tap's value another way is a change
+    await press(page, "load-bank-btn");
+    await calm(page);
+    await pick(page, 200, 24);
+    await slide(page, 201, 40);
+    await slide(page, 24, 50);
+    await press(page, "save-to-bank-btn");
+    await calm(page);
+    await slide(page, 24, 40);
+    await press(page, "snapshot-btn");
+    await slide(page, 24, 55);
+    await press(page, "revert-btn");
+    await settle(page);
+    check(await device(page, "d.live[24]") === 40 && await said(page) === "1 unsaved", "a double tap's value come back from a snapshot is a change: " + await said(page));
+
+    // straight after a bank is loaded
+    await press(page, "load-bank-btn");
+    await calm(page);
+    await target(page, 1);
+    await page.evaluate(() => { controller.requestCurrentData(); controller.requestCurrentData(); document.getElementById("load-bank-btn").click(); });
+    await settle(page);
+    await page.waitForTimeout(160);
+    await device(page, "d.key(5)");
+    await settle(page);
+    check(await said(page) === "1 unsaved", "a key chosen just after a load counts: " + await said(page));
+    await device(page, "d.button(true)");
+    await page.waitForTimeout(60);
+    await device(page, "d.key(7)");
+    await settle(page);
+    check(await said(page) === "1 unsaved", "and just after a bank button: " + await said(page));
+
+    // page 1 of a report lost, late, or held back
+    await press(page, "load-bank-btn");
+    await calm(page);
+    await slide(page, 259, 33);
+    await device(page, "d.losePage1 = 1, d.key(3)");
+    await page.waitForTimeout(560);
+    check(await page.evaluate(() => unsaved.changed.has(259) && unsavedEdits), "a report without its page 1 doesn't lose a change there");
+    await settle(page);
+    check(await said(page) === "2 unsaved", "nor once it has come: " + await said(page));
+    await device(page, "d.latePage1 = 700, d.button(true)");
+    await page.waitForTimeout(560);
+    const held = await said(page);
+    await page.waitForTimeout(400);
+    await device(page, "d.latePage1 = 0");
+    await page.waitForTimeout(1200);
+    await settle(page);
+    check(held === "" && await said(page) === "", "a bank whose page 1 came late has nothing unsaved: " + held + await said(page));
+    await slide(page, 259, 34);
+    check(await said(page) === "1 unsaved" && /^saved: /.test((await marks(page))[0]), "and what it holds there is known: " + await marks(page));
+    await page.evaluate(() => controller.pauseForKit("a kit is being sent"));
+    await device(page, "d.button(true)");
+    await page.waitForTimeout(700);
+    await page.evaluate(() => controller.resumeAfterKit());
+    await page.waitForTimeout(700);
+    await settle(page);
+    check(await said(page) === "" && await page.evaluate(() => unsaved.values[259] !== undefined), "nor one loaded during a kit upload: " + await said(page));
+
+    // gone in the middle of a backup
+    await page.evaluate(() => { window.__backup = backupAllBanks().catch(e => e.message); });
+    await page.waitForTimeout(120);
+    await device(page, "d.unplug()");
+    await page.evaluate(() => __backup);
+    await device(page, "d.knob(35, 7)");
+    await device(page, "d.replug()");
+    await page.waitForTimeout(400);
+    await calm(page);
+    check(await said(page) === "saved state unknown", "unplugged during a backup, nothing is known once it is back: " + await said(page));
+
+    // a row of switches
+    await press(page, "load-bank-btn");
+    await calm(page);
+    await page.evaluate(() => { revealSetting(236); const b = document.querySelector("#param-236 .degree-box"); b.checked = !b.checked; b.dispatchEvent(new Event("input", { bubbles: true })); });
+    await revert(page, 236);
+    check(await page.evaluate(() => !!document.activeElement.closest("#param-236")), "a row of switches has the focus after its revert");
+    check(await page.evaluate(() => [...document.querySelectorAll("summary")].every(s => !/  $/.test(s.textContent))), "and the headings are as they were");
+    await page.evaluate(() => document.querySelectorAll("[popover]").forEach(p => p.hidePopover()));
+
     // a whole preset at once, and the banks walked
     await press(page, "load-bank-btn");
     await calm(page);
@@ -406,7 +522,7 @@ function installFake(version) {
   }
 
   if (PART === "all" || PART === "walks") {
-    // ---- random walks: whatever is done, in whatever order and however fast, the count is right once all is quiet ----
+    // ---- random walks: the page and a hand on the minichord by turns or at once, and the count is right once all is quiet ----
     const walks = parseInt(process.argv[3] ?? 40);
     let seed = parseInt(process.argv[4] ?? 1);
     const PAGES = 4;
@@ -420,14 +536,22 @@ function installFake(version) {
           const pause = ms => new Promise(r => setTimeout(r, ms)), log = [];
           const quiet = async () => { for (let q = 0; q < 4;) { await pause(12); q = device.idle() && !controller.pendingDump ? q + 1 : 0; } };
           const click = id => document.getElementById(id).click();
-          const SLIDERS = [24, 25, 26, 36, 37, 38, 42, 44], bank = b => { document.getElementById("bank_number_selection").value = b; };
-          device.delay = 1 + n(12);
+          const SLIDERS = [24, 25, 26, 36, 37, 38, 42, 44, 259, 270, 288, 302].filter(a => document.getElementById('param-' + a)?.type === 'range'), bank = b => { document.getElementById("bank_number_selection").value = b; };
+          const behind = start % 4 === 0;
+          device.delay = 1 + n(12); device.pace = behind ? 1 : 10;
           bank(n(12)); click("load-bank-btn"); await quiet(); await pause(650);
+          let bankMoved = 0, handed = 0, mixed = behind;
           for (let i = 0; i < 25; i++) {
-            const r = n(20), a = SLIDERS[n(SLIDERS.length)];
-            // by hand on the instrument there is no doing two things at once with the page's loading and saving
-            const hand = r >= 14 && r <= 17;
-            if (hand) { await quiet(); await pause(650); }
+            const r = n(22), a = SLIDERS[n(SLIDERS.length)];
+            // a hand on the minichord may cross a change made here, but no one is within half a second of the page's own load
+            const hand = r >= 14 && r <= 16;
+            if (hand) await pause(Math.max(0, bankMoved + 550 - Date.now()));
+            // the minichord answering one thing as a double tap changes another can't be told from a change
+            if (r === 16) await quiet();
+            const moves = r >= 9 && r <= 11 || r === 13 || r === 21;
+            if (moves && Date.now() - handed < 100) await pause(100);
+            if (moves) bankMoved = Date.now();
+            if (hand) { await pause(Math.max(0, handed + 100 - Date.now())); handed = Date.now(); }
             if (r < 7) { const e = document.getElementById("param-" + a); e.value = +e.min + n(e.max - e.min + 1); e.dispatchEvent(new Event("input", { bubbles: true })); log.push(`set ${a} ${e.value}`); }
             else if (r < 9) { const m = [...document.querySelectorAll(".saved-mark button")]; if (m.length) m[n(m.length)].click(); log.push("revert"); }
             else if (r === 9) { bank(n(12)); log.push("load"); click("load-bank-btn"); }
@@ -438,10 +562,12 @@ function installFake(version) {
             else if (r === 14) { log.push("key"); device.key(n(12)); }
             else if (r === 15) { log.push("bank button"); device.button(n(2)); }
             else if (r === 16) { log.push("double tap"); device.doubleTap(); }
-            else if (r === 17) { const e = document.getElementById("param-200"); e.value = [24, 25, 26][n(3)]; e.dispatchEvent(new Event("change", { bubbles: true })); log.push("double tap on " + e.value); }
+            else if (r === 17) { await quiet(); if (device.tap) continue; const e = document.getElementById("param-200"); e.value = [24, 25, 26][n(3)]; e.dispatchEvent(new Event("change", { bubbles: true })); log.push("double tap on " + e.value); }
             else if (r === 18) { controller.setLock(a, n(2)); log.push("lock " + a); await pause(110); }
+            else if (r === 20) { log.push("randomise"); if (Date.now() - bankMoved < 300) mixed = true; handed = Date.now() + (behind ? 2000 : 250); click("randomise_btn"); await pause(60); }
+            else if (r === 21) { log.push("backup"); const done = backupAllBanks(); if (n(2)) await done; else { await pause(n(150)); await device.unplug(); await done.catch(() => {}); log.push("unplugged"); await device.replug(); await pause(400); await quiet(); bank(n(12)); click("load-bank-btn"); } bankMoved = Date.now(); }
             else { await quiet(); log.push("quiet"); }
-            if (hand) await quiet();
+            if (r === 16) await quiet();
             if (n(3) === 0) await pause(n(40));
           }
           await quiet(); await pause(130); await quiet();
@@ -449,9 +575,13 @@ function installFake(version) {
           const should = [...countedParams().keys()].filter(a => !device.locks.has(a) && a !== 244 && a !== 384 && !held.has(a) && device.live[a] !== device.base[a]);
           const is = [...unsaved.changed.values()].flatMap(c => c.addresses.map(([a]) => a));
           const wrong = [...countedParams().keys()].filter(a => currentValues[a] !== device.live[a]);
-          const from = [...unsaved.changed.values()].flatMap(c => c.addresses).filter(([a, was]) => was !== device.base[a]).map(([a]) => a);
-          const ok = JSON.stringify([...should].sort()) === JSON.stringify([...is].sort()) && !wrong.length && !from.length && unsavedEdits === should.length > 0 && unsaved.known;
-          return ok ? "" : `should be ${should} | is ${is} | shown wrong ${wrong} | from the wrong value ${from} | known ${unsaved.known} | ${log.join(", ")}`;
+          const from = [...unsaved.changed.values()].flatMap(c => c.addresses).filter(([a, was]) => was !== device.base[a] && was !== undefined).map(([a]) => a);   // changed too soon after a load to know
+          // far behind, or randomised on top of a load, a report can hold what was sent since it, and what the bank holds can't be told: then
+          // a setting may be called changed though it isn't, but none may be missed or given a wrong value
+          const spare = is.filter(a => !should.includes(a));
+          const ok = should.every(a => is.includes(a)) && (!spare.length || mixed && spare.every(a => unsaved.values[a] === undefined)) && !wrong.length && !from.length && unsavedEdits === is.length > 0 && unsaved.known;
+          const less = (x, y) => x.filter(a => !y.includes(a));
+          return ok ? "" : `not counted ${less(should, is)} | counted though the same ${less(is, should)} | shown wrong ${wrong} | from the wrong value ${from} | known ${unsaved.known} | ${log.join(", ")}`;
         }, seed + w);
         check(!result, `random walk ${seed + w}: ${result}`);
         ended++;
@@ -473,6 +603,10 @@ function installFake(version) {
       await page.evaluate(() => { const b = document.getElementById("preset-name"); b.value = "Warm pad"; b.dispatchEvent(new Event("change")); const c = document.getElementById("rhythm-checkbox-0-0"); c.checked = !c.checked; c.dispatchEvent(new Event("input", { bubbles: true })); });
       await settle(page);
       await page.screenshot({ path: path.join(SHOTS, `${name}-header.png`) });
+      await page.evaluate(() => { const b = document.getElementById("preset-name"); b.value = "Longest name there can be"; b.dispatchEvent(new Event("change")); unsaved.known = false; unsaved.carried = { entries: [] }; refreshStatus(); refreshUnsaved(); });
+      await settle(page);
+      await page.screenshot({ path: path.join(SHOTS, `${name}-long.png`), clip: { x: 0, y: 0, width: viewport.width, height: 400 } });
+      await page.evaluate(() => { unsaved.known = true; unsaved.carried = null; refreshUnsaved(); });
       await press(page, "unsaved-count");
       await page.screenshot({ path: path.join(SHOTS, `${name}-note.png`) });
       await page.evaluate(() => document.getElementById("unsaved-note").hidePopover());

@@ -355,6 +355,7 @@ deliverDump(processedData) {
       return;
     }
     this.device.send([0xF0, ...bytes, 0xF7]);
+    if (bytes.length === 4 && this.onSent) this.onSent(bytes[0] + 128 * bytes[1], bytes[2] + 128 * bytes[3]);
   }
 
   // A kit upload begins (here, or another app's heard): every other message waits till it's over
