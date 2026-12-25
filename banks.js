@@ -1,7 +1,8 @@
 //-->>BANKS: READ EVERY BANK, REORDER, BULK EDIT, PROFILES
 // Reading twelve banks walks the minichord audibly through every preset, so it
 // happens once, on request, and is then kept. Moving banks and bulk edits are
-// staged against that copy; writing sends back only the banks that changed,
+// staged against that copy; writing reads the banks again, makes the staged
+// changes to them as they are now, and sends back only those that changed,
 // because every write is a flash erase.
 //
 // Needs control command 4 (load a bank), so the buttons that use it only
@@ -9,12 +10,15 @@
 // and backup files it reads and writes.
 
 const bankState = {
-  slots: null,       // [{ id, values, dirty, name }] in slot order, or null when unread
+  slots: null,       // [{ id, from, values, dirty, name }] in slot order, or null when unread. id: the bank it was;
+                     // from: the bank that holds it, null for none (it is only here)
   original: null,    // bank -> the values it held when read (or last written)
   originalNames: null,
   read: false,
-  stale: false,
+  stale: false,      // something may have written a bank since the last read began
   busy: false,
+  writing: false,    // the sheet's own write is under way: nothing staged or taken back meanwhile
+  sent: [],          // the banks a write that was stopped had sent, until the next read shows which got there
 };
 // Bulk edits staged so far, one row per setting, each remembering what every
 // bank held before it so the row can be taken back. The before values are kept
@@ -61,9 +65,10 @@ async function loadBankParams() {
 }
 
 // Anything that writes a bank from outside the sheet (saving, resetting a bank,
-// wiping memory) leaves the copy wrong. Say so rather than show stale banks.
+// wiping memory) leaves the copy wrong, and an unplug may: on its own, the minichord
+// saves what is changed on it. Say so rather than show stale banks.
 function bankCacheStale() {
-  if (bankState.read) bankState.stale = true;
+  bankState.stale = true;
   if (bankSheetOpen()) renderBankSheet();
 }
 
@@ -180,24 +185,40 @@ function valueLabel(p, v, edits) {
 }
 
 //-->>reading and writing the device
+// What each bank holds now. The copy is no longer stale once they are all read, unless the
+// minichord goes away meanwhile.
+async function readEachBank(onProgress) {
+  const banks = [], was = bankState.stale;
+  bankState.stale = false;
+  try {
+    for (let b = 0; b < BANK_COUNT; b++) {
+      if (onProgress) onProgress(b, BANK_COUNT);
+      banks.push(Array.from(await controller.readBank(b, 3000, true), v => (v == null ? 0 : v)));
+    }
+  } catch (e) {
+    bankState.stale = bankState.stale || was;
+    throw e;
+  }
+  return banks;
+}
+
 async function readAllBanks(onProgress) {
   if (!controller.isConnected()) throw new Error("no minichord connected");
   const startingBank = controller.active_bank_number;
   const names = bankNamesGet();
-  const slots = [], original = [];
+  const slots = [];
+  let original;
   try {
+    original = await readEachBank(onProgress);
     for (let b = 0; b < BANK_COUNT; b++) {
-      if (onProgress) onProgress(b, BANK_COUNT);
-      const values = await controller.readBank(b, 3000, true);
-      const copy = Array.from(values, v => (v == null ? 0 : v));
-      original[b] = copy.slice();
+      const copy = original[b].slice();
       let name = names[b];
       if (namesOnDevice()) {
         // a name this browser kept from before the minichord could, staged to be written there
         if (!presetName(copy) && names[b]) setPresetName(copy, names[b]);
         name = presetName(copy);
       }
-      slots.push({ id: b, values: copy, dirty: false, name });
+      slots.push({ id: b, from: b, values: copy, dirty: false, name });
     }
   } finally {
     await returnToBank(startingBank);
@@ -206,9 +227,9 @@ async function readAllBanks(onProgress) {
   bankState.original = original;
   bankState.originalNames = namesOnDevice() ? original.map(presetName) : names;
   original.forEach((values, b) => noteBankName(b, presetName(values)));
+  bankState.sent = [];
   recomputeDirty();
   bankState.read = true;
-  bankState.stale = false;
   bulkStaged = [];
   return slots;
 }
@@ -243,22 +264,84 @@ async function writeBank(bank, values) {
   await new Promise(r => setTimeout(r, 120));   // the write is to flash
 }
 
-// Write back the slots that changed, and only those: each write is a flash erase.
+// After a write that was stopped: which of the banks it sent got there, by what the banks hold now.
+// The page can't tell at the time, as an unplugged minichord may finish a save, or never hear of it.
+function settleSent(now) {
+  for (const { slot, bank, values, before } of bankState.sent) {
+    const sent = values.map((v, a) => a).filter(a => a > 1 && a !== controller.firmware_adress && !controller.leavesAlone(a) && values[a] !== before[a]);
+    const there = sent.filter(a => now[bank][a] === values[a]);
+    if (!there.length) { bankState.original[bank] = before; continue; }
+    // all of it there, or some (saved half sent): either way what that bank held is gone from it
+    bankState.slots.forEach(other => { if (other !== slot && other.from === bank) other.from = null; });
+    // they go in order, so with the last one there they all got there, whatever was changed since;
+    // most of them, too, as one could match by chance
+    if (there.length * 2 > sent.length && there[there.length - 1] === sent[sent.length - 1]) { slot.from = bank; bankState.original[bank] = values; }
+    else if (slot.from === bank) slot.from = null;
+  }
+  bankState.sent = [];
+}
+
+// The staged changes, moved over onto the banks as they are now. A bank may have changed since the
+// copy was made (saved to from here, or on the minichord while it was unplugged), and writing the
+// copy back would undo that.
+function rebaseSlots(now) {
+  settleSent(now);
+  bankState.slots.forEach(slot => {
+    if (slot.from !== null) {
+      const was = bankState.original[slot.from], fresh = now[slot.from], staged = slot.values;
+      const renamed = presetName(staged) !== presetName(was);   // a name is taken whole
+      slot.values = fresh.map((v, a) => (isNameAddress(a) ? renamed : staged[a] !== was[a]) ? staged[a] : v);
+      // what taking a row back goes to: not the row's own value, once a stopped write has put it there
+      bulkStaged.forEach(e => e.before.forEach(b => {
+        if (b.slot === slot && fresh[e.addr] !== was[e.addr]) b.value = fresh[e.addr];
+      }));
+      if (namesOnDevice()) slot.name = presetName(slot.values);
+    }
+    // these are for every bank, one that already had the value when it was read included
+    bulkStaged.forEach(e => { slot.values[e.addr] = e.value; });
+  });
+  bankState.original = now;
+  if (namesOnDevice()) bankState.originalNames = now.map(presetName);
+  now.forEach((values, b) => noteBankName(b, presetName(values)));
+  recomputeDirty();
+}
+
+// Banks a stopped write may have written over before they reached their new place: they may be only
+// here, by the number each had
+function onlyHere() {
+  const { slots, sent } = bankState;
+  return slots.filter(slot => !sent.some(s => s.done && s.slot === slot) &&
+    (slot.from === null || sent.some(s => s.bank === slot.from && s.slot !== slot))).map(slot => slot.id + 1);
+}
+function onlyHereNote() {
+  const n = onlyHere();
+  return !n.length ? "" : "\n\nThe last write was stopped partway, so what " + (n.length === 1 ? "was bank " + n[0] : "were banks " + n.join(", ")) +
+    " may be only in this list now, and would be lost. Write again to finish it instead.";
+}
+
+// Write the staged changes, to the slots they change and only those: each write is a flash erase.
 async function writeBankChanges(onProgress) {
   if (!controller.isConnected()) throw new Error("no minichord connected");
-  if (!bankState.slots) return 0;
-  const dirty = [];
-  bankState.slots.forEach((slot, i) => { if (slot.dirty) dirty.push(i); });
-  if (!dirty.length) return 0;
+  if (!bankState.slots || !bankState.slots.some(s => s.dirty)) return 0;
   const startingBank = controller.active_bank_number;
+  const dirty = [];
+  const wentAway = () => { if (bankState.stale) throw new Error("the minichord was unplugged"); };
   try {
+    const now = await readEachBank((b, n) => { if (onProgress) onProgress(b, n, true); });
+    wentAway();
+    rebaseSlots(now);
+    bankState.slots.forEach((slot, i) => { if (slot.dirty) dirty.push(i); });
     for (let n = 0; n < dirty.length; n++) {
       const i = dirty[n];
       if (onProgress) onProgress(n, dirty.length);
       const slot = bankState.slots[i];
+      const sent = { slot, bank: i, values: slot.values.slice(), before: bankState.original[i], done: false };
+      bankState.sent.push(sent);
       await writeBank(i, slot.values);
+      wentAway();
+      sent.done = true;
       slot.dirty = false;
-      bankState.original[i] = slot.values.slice();
+      bankState.original[i] = sent.values;
       bankState.originalNames[i] = slot.name || "";
       noteBankName(i, presetName(slot.values));
     }
@@ -269,7 +352,8 @@ async function writeBankChanges(onProgress) {
   if (namesOnDevice()) bankNamesForget();
   // what was written is now what is in each bank: it is the new starting
   // point, and the staged rows no longer describe anything to go back to
-  bankState.slots.forEach((slot, i) => { slot.id = i; });
+  bankState.slots.forEach((slot, i) => { slot.id = slot.from = i; });
+  bankState.sent = [];
   bulkStaged = [];
   return dirty.length;
 }
@@ -482,7 +566,8 @@ function recomputeDirty() {
   if (!bankState.slots || !bankState.original) return;
   bankState.slots.forEach((slot, i) => {
     const was = bankState.original[i];
-    slot.dirty = !was || slot.values.some((v, a) => v !== was[a]);
+    // a bank whose write was stopped may hold anything, so it is still to write
+    slot.dirty = !was || bankState.sent.some(s => s.bank === i && !s.done) || slot.values.some((v, a) => v !== was[a]);
   });
 }
 
@@ -650,7 +735,7 @@ function renderBankSheet() {
 
   if (!bankState.read) {
     intro.textContent = "Reading the banks walks the minichord through all twelve presets, " +
-      "so it is done once, on request. Everything after that is staged here until you write it.";
+      "so it is done on request. Everything after that is staged here until you write it, which reads them again first.";
     const readBtn = mkBankBtn("read banks", "Read all twelve banks off the minichord", "primary");
     readBtn.addEventListener("click", async () => {
       if (!controller.isConnected()) { bankAnnounce("Connect a minichord first"); return; }
@@ -677,27 +762,30 @@ function renderBankSheet() {
 
   const dirtyCount = bankState.slots.filter(s => s.dirty).length;
 
+  // also how staged changes are thrown away once some of them have been written
+  async function readAgain() {
+    if (bankState.busy) { bankAnnounce("Wait till the banks are done"); return; }
+    const pending = bankWorkPending();
+    if (pending && !confirm("Read the banks again? The staged changes will be discarded." + onlyHereNote() + unsavedNote())) return;
+    if (!pending && !okToDropEdits("Read the banks again? Reading them loads each bank in turn.")) return;
+    bankState.busy = true;
+    try {
+      await readAllBanks((i, n) => { intro.textContent = "Reading bank " + (i + 1) + " of " + n + "…"; });
+      bankAnnounce("");
+    } catch (e) {
+      bankAnnounce("Couldn't read the banks: " + e.message);
+    }
+    bankState.busy = false;
+    renderBankSheet();
+  }
+
   if (bankState.stale) {
     const warn = document.createElement("p");
     warn.className = "bank-sheet-stale";
-    warn.textContent = dirtyCount
-      ? "A bank has been written since these were read, so this list is out of date. Reading again will discard the staged changes below. "
-      : "A bank has been written since these were read, so this list is out of date. ";
+    warn.textContent = "The banks may have changed since these were read, so this list may be out of date. " +
+      (dirtyCount ? "Writing changes only what you have staged. Reading again will discard the staged changes. " : "");
     const reread = mkBankBtn("read again", "Read all twelve banks off the minichord again");
-    reread.addEventListener("click", async () => {
-      if (bankState.busy) { bankAnnounce("Wait till the banks are done"); return; }
-      if (dirtyCount && !confirm("Read the banks again? The staged changes will be discarded." + unsavedNote())) return;
-      if (!dirtyCount && !okToDropEdits("Read the banks again? Reading them loads each bank in turn.")) return;
-      reread.disabled = true;
-      bankState.busy = true;
-      try {
-        await readAllBanks((i, n) => { intro.textContent = "Reading bank " + (i + 1) + " of " + n + "…"; });
-      } catch (e) {
-        bankAnnounce("Couldn't read the banks: " + e.message);
-      }
-      bankState.busy = false;
-      renderBankSheet();
-    });
+    reread.addEventListener("click", readAgain);
     warn.appendChild(reread);
     card.appendChild(warn);
   }
@@ -708,6 +796,7 @@ function renderBankSheet() {
   // what you change on one side, what is staged on the other; one column when narrow
   const layout = document.createElement("div");
   layout.className = "bank-layout";
+  layout.inert = bankState.writing;
   const main = document.createElement("div");
   main.className = "bank-main";
   const side = document.createElement("div");
@@ -1172,24 +1261,28 @@ function renderBankSheet() {
     const dirtyCount = bankState.slots.filter(s => s.dirty).length;
     if (!dirtyCount) return;
     if (!confirm("Write " + dirtyCount + (dirtyCount === 1 ? " bank" : " banks") +
-      " to the minichord? What is in " + (dirtyCount === 1 ? "it" : "them") +
-      " now is replaced. Back up first if you want to keep it." + unsavedNote())) return;
-    bankState.busy = true;
+      " to the minichord? All twelve are read again first, and only the staged changes are made to them. " +
+      "This can't be undone: back up first if you want to be able to go back." + unsavedNote())) return;
+    bankState.busy = bankState.writing = layout.inert = true;
     writeBtn.disabled = true;
     try {
-      const n = await writeBankChanges((i, t) => { summary.textContent = "Writing " + (i + 1) + " of " + t + "…"; });
+      const n = await writeBankChanges((i, t, reading) => { summary.textContent = (reading ? "Reading " : "Writing ") + (i + 1) + " of " + t + "…"; });
       bankAnnounce("Wrote " + n + (n === 1 ? " bank" : " banks"));
     } catch (e) {
-      bankAnnounce("Couldn't write: " + e.message);
+      const done = bankState.sent.filter(s => s.done).length;
+      bankAnnounce("Couldn't write: " + e.message + "." +
+        (bankState.sent.length ? (done ? " It stopped after " + done + (done === 1 ? " bank." : " banks.") : "") + " Write again to finish." : ""));
     }
-    bankState.busy = false;
+    bankState.busy = bankState.writing = false;
     renderBankSheet();
   });
 
   discardBtn.addEventListener("click", () => {
+    if (bankState.busy) { bankAnnounce("Wait till the banks are done"); return; }
+    if (bankState.sent.length) { readAgain(); return; }   // partly written: only a read shows what is there
     if (!confirm("Throw away every staged change? Nothing has been written, so the banks stay as they are.")) return;
     bankState.slots = bankState.original.map((values, i) =>
-      ({ id: i, values: values.slice(), dirty: false, name: bankState.originalNames[i] }));
+      ({ id: i, from: i, values: values.slice(), dirty: false, name: bankState.originalNames[i] }));
     if (!namesOnDevice()) bankNamesSet(bankState.originalNames);
     bulkStaged = [];
     bankAnnounce("Discarded the staged changes");
