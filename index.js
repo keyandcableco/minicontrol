@@ -16,9 +16,9 @@ let isShowingNotification = false;
 let snapshotBank = -1; // the bank a snapshot was taken on, -1 when none is held
 // Changes made from the page that the bank doesn't hold yet. While the page is connected the
 // minichord doesn't save on changing bank, so they are dropped when it does: the page says so.
+// Worked out by unsaved.js, from what the live settings were when a bank was last loaded or saved.
 let unsavedEdits = false;
 let handEdits = false;         // edits by hand since the last whole preset came in, which a code or randomise replaces
-let unsavedAtSnapshot = false; // what unsavedEdits was when the snapshot was taken, for a revert to put back
 let progressText = null;       // a long job's progress, held in the bubble till it is done
 // RANDOMISE leaves these alone: device, MIDI, tuning, double tap and hover settings, the looper
 // (an action, not a setting) and the vocoder, which silences what it carries with nothing coming in
@@ -257,11 +257,12 @@ function updateConnectionStatus(connected, message) {
   if (!connected && typeof listen !== "undefined") listen.lost();
   if (!isShowingNotification) {
     bubbleElement.className = connected ? 'connected' : 'disconnected';
-    const bankText = currentBankNumber >= 0 ? ` | Bank ${currentBankNumber + 1}${liveName()}${unsavedEdits ? ' (unsaved changes)' : ''}` : '';
+    const bankText = currentBankNumber >= 0 ? ` | Bank ${currentBankNumber + 1}${liveName()}` : '';
     // away for a firmware update (update.js): said as that, not as a fault
     textElement.textContent = !connected ? (window.firmwareUpdating ? "minichord in update mode" : "minichord disconnected")
       : progressText || `minichord connected${bankText}`;
     bubbleElement.style.display = 'flex';
+    paintUnsaved();
   }
   // a firmware update (update.js) takes the minichord away on purpose: no alarm, and no connection help
   const updating = !connected && window.firmwareUpdating;
@@ -316,6 +317,7 @@ function displayNextNotification() {
   textElement.textContent = message;
   bubbleElement.className = type === 'success' ? 'connected' : 'disconnected';
   bubbleElement.style.display = 'flex';
+  paintUnsaved();
   notificationTimeout = setTimeout(() => {
     console.log("[showNotification] Timeout executed");
     isShowingNotification = false; // Set to false before updating connection status
@@ -376,16 +378,13 @@ function showProgress(text) {
 // A change made here, which the bank doesn't hold until it is saved. `byHand` is false for a whole
 // preset arriving at once (a code, a randomise), which replaces hand edits rather than being one.
 function markEdited(byHand = true) {
-  const was = unsavedEdits;
-  unsavedEdits = true;
   handEdits = byHand;
-  if (!was) refreshStatus();
+  unsavedChange();
 }
 
-// the live settings are now what a bank holds: saved, loaded or reset
-function markClean() {
-  unsavedEdits = false;
-  handEdits = false;
+// the live settings are now what a bank holds: "saved", or "loaded" (a reset loads the bank too)
+function markClean(how = "loaded") {
+  unsavedClean(how);
   refreshStatus();
 }
 
@@ -829,11 +828,13 @@ function handleDataReceived(data) {
   }
   // the minichord changed bank by itself (its own buttons), which drops what wasn't saved
   if (currentBankNumber >= 0 && data.bankNumber !== currentBankNumber && unsavedEdits) {
-    showNotification(`Now on bank ${data.bankNumber + 1}: the unsaved changes to bank ${currentBankNumber + 1} were dropped`, "error");
-    unsavedEdits = handEdits = false;
+    // away from the page it may have saved them by itself as it changed bank
+    const dropped = unsaved.waiting === "connected" ? "may have been dropped" : "were dropped";
+    showNotification(`Now on bank ${data.bankNumber + 1}: the unsaved changes to bank ${currentBankNumber + 1} ${dropped}`, "error");
   }
   // from firmware 39 any change of bank drops the snapshot, not only a load from here
   if (data.bankNumber !== currentBankNumber && snapshotReplaces()) snapshotBank = -1;
+  const before = currentValues;
   currentValues = {};
   data.parameters.forEach((value, sysex) => {
     if (value !== undefined) {
@@ -842,6 +843,7 @@ function handleDataReceived(data) {
     }
   });
   applyOverrideDefaults(currentValues);
+  unsavedReport(data.bankNumber, currentBankNumber >= 0 && data.bankNumber !== currentBankNumber, before);
   if (!unsavedEdits) noteBankName(data.bankNumber, presetName(currentValues));
   paintBankNames();
   showPresetName();
@@ -891,6 +893,7 @@ function handlePage(values) {
     changed = true;
   });
   if (!changed) return;
+  refreshUnsaved();
   updateUIColor();   // the sliders' tracks
   if (typeof scheduleMinichordMap === 'function') scheduleMinichordMap();
 }
@@ -899,6 +902,7 @@ function handlePage(values) {
 // own, whatever preset is loaded, and a click locks or unlocks it. The padlocks stay hidden until a
 // minichord answers for its locks (command 9), so older firmware shows the page as it was.
 function paintLocks(locks) {
+  refreshUnsaved();   // a locked setting isn't counted
   const known = controller.has_locks;
   document.querySelectorAll(".lock-btn").forEach(button => {
     const a = parseInt(button.dataset.lock);
@@ -1172,7 +1176,10 @@ async function initialize() {
   loadTheme();
   await setupParameterControls();
   setupRhythmGridControls();
-  controller.onConnectionChange = updateConnectionStatus;
+  controller.onConnectionChange = (connected, message) => {
+    if (!connected) unsavedLost();
+    updateConnectionStatus(connected, message);
+  };
   controller.onDataReceived = handleDataReceived;
   controller.onPage = handlePage;
   controller.onLocks = paintLocks;
@@ -1198,8 +1205,7 @@ function saveToTargetBank() {
   controller.saveCurrentSettings(saveBank);
   noteBankName(saveBank, presetName(currentValues));   // the live sound's name goes with it
   bankCacheStale();
-  markClean();
-  if (snapshotBank >= 0) unsavedAtSnapshot = true; // the bank no longer holds what the snapshot does
+  markClean("saved");
   showNotification(saveBank === currentBankNumber ? `Saved to bank ${saveBank + 1}`
     : `Saved to bank ${saveBank + 1}, and moved to it`, "success");
 }
@@ -1256,14 +1262,13 @@ document.getElementById("snapshot-btn")?.addEventListener("click", () => {
   const replaces = snapshotReplaces();
   if (snapshotBank >= 0) {
     if (!replaces) {
-      showNotification(`A snapshot from bank ${snapshotBank + 1} is held: revert to it or load a bank first`, "error");
+      showNotification(`A snapshot from bank ${snapshotBank + 1} is held: go back to it or load a bank first`, "error");
       return;
     }
     if (!confirm(`Replace the snapshot taken on bank ${snapshotBank + 1}? The settings it holds can't be got back.`)) return;
   }
   controller.sendSysEx([0, 0, 5, replaces ? 1 : 0]);
   snapshotBank = currentBankNumber;
-  unsavedAtSnapshot = unsavedEdits;
   showNotification("Snapshot taken", "success");
 });
 
@@ -1277,12 +1282,10 @@ document.getElementById("revert-btn")?.addEventListener("click", () => {
       !confirm(`The snapshot was taken on bank ${snapshotBank + 1}. Put its settings onto bank ${currentBankNumber + 1}?`)) {
     return;
   }
-  // the minichord puts the settings back and reports them, which refreshes the page
+  // the minichord puts the settings back and reports them, which refreshes the page and what is unsaved
   controller.sendSysEx([0, 0, 6, 0]);
   snapshotBank = -1;
-  unsavedEdits = handEdits = unsavedAtSnapshot;
-  refreshStatus();
-  showNotification("Reverted to snapshot", "success");
+  showNotification("Back to the snapshot", "success");
 });
 
 // The settings drawer: its reset button names the target bank it would erase, and a button that

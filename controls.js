@@ -1325,6 +1325,7 @@ function renderSheet() {
   const offline = !controller.isConnected();
   body.innerHTML = (offline ? `<p class="cs-offline">Connect the minichord to change these.</p>` : '') + sheetBody(sheetControl);
   body.querySelectorAll('input[type="range"]').forEach(paintSlider);
+  paintMarks(true);   // unsaved.js
 }
 
 function openControlSheet(key) {
