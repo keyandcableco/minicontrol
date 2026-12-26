@@ -45,11 +45,11 @@ const unsaved = {
 // ms: a report of the same bank from just before a load can come in just ahead of the load's own, which then
 // replaces it (mayBeOlder). A save and a reset write to flash first, so theirs come later.
 const UNSAVED_SETTLE = { connected: 600, loaded: 150, saved: 500, reset: 500 };
-const UNSAVED_SAVE_WAIT = 3000;  // ms: how long a load's or a save's own report is waited for
+const UNSAVED_SAVE_WAIT = 3000;  // ms: how long a report asked for is waited for, a load's or a save's own too
 const UNSAVED_ASK_AFTER = 150;   // ms: another report is asked for once changes have stopped this long
 const UNSAVED_TRIP = 100;        // ms: what a report takes to come, at most
 const UNSAVED_TAKES = 0.5;       // ms: what the minichord needs for a setting, when many are sent at once
-const UNSAVED_ASK_LASTS = 1000;  // ms: how long one asked for is expected
+const UNSAVED_ASK_LASTS = 1000;  // ms: and a snapshot's
 const KEY_CHOSEN = 35;           // the key, which can be chosen on the minichord
 const DOUBLE_TAPS = [[200, 201], [209, 210], [211, 212]];   // each pair's target and value
 const STUTTER = 438;             // always loaded at 0, a save's own load included
@@ -139,10 +139,14 @@ function unsavedSent(address, value) {
 }
 // A report has come: one the page asked for, or the minichord's own doing. Two close together are read as one.
 function reportIn() {
-  const now = Date.now();
-  unsaved.asks = unsaved.asks.filter(([at]) => now - at < UNSAVED_ASK_LASTS);
+  asksStillOut();
   unsaved.unasked = unsaved.asks.shift() === undefined || !!unsaved.unasked;
   unsaved.together++;
+}
+// a minichord started again holds no snapshot, and then doesn't answer for one (6), so that isn't waited for as long
+function asksStillOut() {
+  const now = Date.now();
+  unsaved.asks = unsaved.asks.filter(([at, command]) => now - at < (command === 6 ? UNSAVED_ASK_LASTS : UNSAVED_SAVE_WAIT));
 }
 function askSoon() {
   clearTimeout(unsaved.askTimer);
@@ -160,10 +164,9 @@ function unsavedClean(how, bank = null) {
   if (how === "lost" || !controller.isConnected()) return unsavedLost();
   askNoMore();
   // the command's own is the last asked for
-  unsaved.asks = unsaved.asks.filter(([at]) => Date.now() - at < UNSAVED_ASK_LASTS);
+  asksStillOut();
   const older = unsaved.asks.slice(0, -1);
   unsaved.older = older.length + (controller.pendingDump ? 1 : 0);
-  // a minichord started again holds no snapshot, and then doesn't answer for one (6)
   unsaved.olderTill = controller.pendingDump || older.some(([, command]) => command !== 6) ? Date.now() + UNSAVED_SAVE_WAIT
     : older.length ? older.at(-1)[0] + UNSAVED_ASK_LASTS : 0;
   if (unsaved.values) unsaved.prior = unsaved.known ? { bank: currentBankNumber, values: unsaved.values, doubt: unsaved.doubt } : null;
@@ -233,10 +236,13 @@ function mayBeOlder(how, newBank, before) {
   // a save's own shows what was live, but for a double tap, which it leaves out
   if (how === "saved") return tapJustIn(held, before);
   if (prior?.bank === unsaved.bank && counted.every(a => prior.values[a] === undefined || prior.doubt.has(a) || currentValues[a] === prior.values[a] || sentSince(a, currentValues[a], unsaved.since))) return false;
-  if (how === "loaded") return true;
-  // a bank that differed from the factory's only there looks the same: a key chosen right after its reset isn't counted
-  const moved = counted.filter(a => currentValues[a] !== before[a]);
-  return moved.length > 0 && moved.every(a => a === KEY_CHOSEN || held.has(a));
+  // Those change only the key or the double tap's settings. A reset, or a load after connecting, that changes no more
+  // than that looks the same: a key chosen right after it isn't counted.
+  // What was sent just before the command may not be in it yet; what was sent since says nothing.
+  const sentFrom = (from, till) => new Set(unsaved.sent.filter(([, , at]) => at >= from && at < till).map(([a]) => a));
+  const lately = sentFrom(unsaved.since - UNSAVED_ASK_LASTS, unsaved.since), after = sentFrom(unsaved.since, Infinity);
+  const moved = counted.filter(a => currentValues[a] !== before[a] && !after.has(a));
+  return moved.length > 0 && moved.every(a => a === KEY_CHOSEN || held.has(a) || lately.has(a));
 }
 
 // A report has come in, and currentValues holds it. `before` is what the page had, `newBank` whether the

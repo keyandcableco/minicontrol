@@ -421,6 +421,19 @@ function installFake(version) {
     await settle(page);
     check(await said(page) === "" && !await page.evaluate(() => unsavedEdits), "a bank loaded again on the minichord isn't taken for a double tap: " + await said(page));
 
+    // the bank it is on loaded just after connecting, and a key straight after
+    await device(page, "d.unplug()");
+    await device(page, "d.replug()");
+    await page.waitForTimeout(400);
+    await calm(page);
+    await press(page, "load-bank-btn");
+    await settle(page);
+    await device(page, "d.key((d.live[35] + 1) % 12)");
+    await settle(page);
+    check(await said(page) === "1 unsaved", "connected, loaded and a key at once: the key counts: " + await said(page));
+    await press(page, "load-bank-btn");
+    await calm(page);
+
     // a snapshot the minichord no longer holds: it doesn't answer
     await press(page, "snapshot-btn");
     await device(page, "d.pushed = null");
@@ -754,11 +767,12 @@ function installFake(version) {
             else if (r === 12) { log.push("snapshot"); click("snapshot-btn"); }
             else if (r === 13) { log.push("back to snapshot"); click("revert-btn"); }
             else if (r === 14) { log.push("key"); device.key(n(12)); }
-            else if (r === 15) { log.push("bank button"); if (device.queue.length) mixed = true; button = Date.now(); device.button(n(2)); }
+            else if (r === 15) { log.push("bank button"); if (device.queue.length || unsaved.sent.at(-1)?.[2] > Date.now() - 150) mixed = true; button = Date.now(); device.button(n(2)); }
             else if (r === 16) { log.push("double tap"); device.doubleTap(); }
             else if (r === 17) { await quiet(); if (device.tap) continue; const e = document.getElementById("param-200"); e.value = [24, 25, 26][n(3)]; e.dispatchEvent(new Event("change", { bubbles: true })); log.push("double tap on " + e.value); }
             else if (r === 18) { controller.setLock(a, n(2)); log.push("lock " + a); await pause(110); }
-            else if (r === 20) { log.push("randomise"); if (Date.now() - Math.max(bankMoved, button) < 300) mixed = true; handed = Date.now() + (behind ? 2000 : 250); click("randomise_btn"); await pause(60); }
+            else if (r === 20) { while (device.queue.length > 100) await pause(20);   // two seconds behind is ten times what the real one is
+              log.push("randomise"); if (Date.now() - Math.max(bankMoved, button) < 300) mixed = true; handed = Date.now() + (behind ? 2000 : 250); click("randomise_btn"); await pause(60); }
             else if (r === 21) { log.push("backup"); const done = backupAllBanks(); if (n(2)) await done.catch(async () => { log.push("timed out"); await quiet(); click("load-bank-btn"); }); else { await pause(n(150)); await device.unplug(); await done.catch(() => {}); log.push("unplugged"); await device.replug(); await pause(400); await quiet(); bank(n(12)); click("load-bank-btn"); } bankMoved = Date.now(); }
             else { await quiet(); log.push("quiet"); }
             if (r === 16) await quiet();
@@ -771,7 +785,7 @@ function installFake(version) {
           const is = [...unsaved.changed.values()].flatMap(c => c.addresses.map(([a]) => a));
           const wrong = [...countedParams().keys()].filter(a => currentValues[a] !== device.live[a]);
           const from = [...unsaved.changed.values()].flatMap(c => c.addresses).filter(([a, was]) => was !== device.base[a] && was !== undefined).map(([a]) => a);   // changed too soon after a load to know
-          // far behind, or a bank button and a randomise crossing, a report can hold what was sent since it, and what the bank holds can't be told: then
+          // far behind, or a bank button and a setting crossing, a report can hold what was sent since it, and what the bank holds can't be told: then
           // a setting may be called changed though it isn't, but none may be missed or given a wrong value
           const spare = is.filter(a => !should.includes(a));
           const ok = should.every(a => is.includes(a)) && (!spare.length || mixed && spare.every(a => unsaved.values[a] === undefined)) && !wrong.length && !from.length && unsavedEdits === is.length > 0 && unsaved.known;
