@@ -8,6 +8,7 @@
 //     node unsaved_browser_test.js                    everything
 //     node unsaved_browser_test.js steps|sizes        one part, so they can run side by side
 //     node unsaved_browser_test.js walks [40] [1]     so many random walks, from this seed
+//                                                     (some 15 actions a second: about 1 in 400 still ends wrong)
 //     node unsaved_browser_test.js shots FOLDER       screenshots
 
 const http = require("http");
@@ -823,7 +824,7 @@ function installFake(version) {
           const behind = start % 4 === 0;
           device.delay = 1 + n(12); device.pace = behind ? 1 : 10; device.flash = n(2) ? 160 + n(155) : 0;
           bank(n(12)); click("load-bank-btn"); await quiet(); await pause(650);
-          let bankMoved = 0, clicked = 0, button = 0, handed = 0, mixed = behind;
+          let bankMoved = 0, wrote = 0, clicked = 0, button = 0, handed = 0, mixed = behind;
           for (let i = 0; i < 25; i++) {
             const r = n(22), a = SLIDERS[n(SLIDERS.length)];
             // a hand on the minichord may cross a change made here, but no one has the other on the page's own load within a tenth of a second
@@ -837,7 +838,9 @@ function installFake(version) {
             if (moves || r === 20) clicked = Date.now();
             if (r === 13 && device.writing) mixed = true;
             if (moves) bankMoved = Date.now();
+            if (r === 10 || r === 11) wrote = Date.now();
             if (r === 10) bankMoved = 0;   // a save takes a while, and a hand may well come into it
+            if (r === 11) bankMoved += 1000;   // a key just after a reset can't always be told from one just before it
             if (hand) { await pause(Math.max(0, handed + 100 - Date.now())); handed = Date.now(); }
             if (r < 7) { const e = document.getElementById("param-" + a); e.value = +e.min + n(e.max - e.min + 1); e.dispatchEvent(new Event("input", { bubbles: true })); log.push(`set ${a} ${e.value}`); }
             else if (r < 9) { const m = [...document.querySelectorAll(".saved-mark button")]; if (m.length) m[n(m.length)].click(); log.push("revert"); }
@@ -852,7 +855,7 @@ function installFake(version) {
             else if (r === 17) { await quiet(); if (device.tap) continue; const e = document.getElementById("param-200"); e.value = [24, 25, 26][n(3)]; e.dispatchEvent(new Event("change", { bubbles: true })); log.push("double tap on " + e.value); }
             else if (r === 18) { controller.setLock(a, n(2)); log.push("lock " + a); await pause(110); }
             else if (r === 20) { while (device.queue.length > 100) await pause(20);   // two seconds behind is ten times what the real one is
-              log.push("randomise"); if (Date.now() - Math.max(bankMoved, button) < 300) mixed = true; handed = Date.now() + (behind ? 2000 : 250); click("randomise_btn"); await pause(60); }
+              log.push("randomise"); if (Date.now() - Math.max(bankMoved, button) < 300 || Date.now() - wrote < 1500) mixed = true; handed = Date.now() + (behind ? 2000 : 250); click("randomise_btn"); await pause(60); }
             else if (r === 21) { log.push("backup"); const done = backupAllBanks(); if (n(2)) await done.catch(async () => { log.push("timed out"); await quiet(); click("load-bank-btn"); }); else { await pause(n(150)); await device.unplug(); await done.catch(() => {}); log.push("unplugged"); await device.replug(); await pause(400); await quiet(); bank(n(12)); click("load-bank-btn"); } bankMoved = Date.now(); }
             else { await quiet(); log.push("quiet"); }
             if (r === 16) await quiet();
@@ -865,7 +868,7 @@ function installFake(version) {
           const is = [...unsaved.changed.values()].flatMap(c => c.addresses.map(([a]) => a));
           const wrong = [...countedParams().keys()].filter(a => currentValues[a] !== device.live[a]);
           const from = [...unsaved.changed.values()].flatMap(c => c.addresses).filter(([a, was]) => was !== device.base[a] && was !== undefined).map(([a]) => a);   // changed too soon after a load to know
-          // far behind, or a bank button and a setting crossing, or back to the snapshot during a save, a report can hold what was sent since it, and what the bank holds can't be told: then
+          // far behind, or a bank button and a setting crossing, or either during a save, a report can hold what was sent since it, and what the bank holds can't be told: then
           // a setting may be called changed though it isn't, but none may be missed or given a wrong value
           const spare = is.filter(a => !should.includes(a));
           const ok = should.every(a => is.includes(a)) && (!spare.length || mixed && spare.every(a => unsaved.values[a] === undefined)) && !wrong.length && !from.length && unsavedEdits === is.length > 0 && unsaved.known;
