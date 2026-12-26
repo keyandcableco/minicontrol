@@ -829,8 +829,8 @@ function installFake(version) {
         for (const theme of themeList()) {
           setTheme(theme, false);
           note.showPopover();
-          await new Promise(r => setTimeout(r, 350));
           for (let k = 0; k < 100 && [...document.querySelectorAll('link[rel="stylesheet"]')].some(l => !l.sheet); k++) await new Promise(r => setTimeout(r, 20));
+          await new Promise(r => setTimeout(r, 350));   // its colours may change slowly once it is in
           for (const at of ["#unsaved-note p", ".unsaved-places button", "#unsaved-count", ".tool-buttons .saved-mark", ".tool-buttons .saved-mark button", "#effects-sheet .saved-mark", "#effects-sheet .saved-mark button"]) {
             const e = document.querySelector(at), n = e ? contrast(e) : 0;
             if (n < 3) out.push(`${theme} ${at} ${n.toFixed(1)}`);
