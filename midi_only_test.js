@@ -9,6 +9,11 @@ const WORDS = ["sent", "by target", "received", "playing", "none"];
 // string model and voice, some of whose values seem to leave a harp note on over MIDI
 const UNCLEAR = [41, 217, 264];
 
+// every setting the page may hide, read from the firmware's code (133): each a claim that it changes no note,
+// velocity, controller, clock or note's end. Add one here only once that is so.
+const NONE = "24-29, 42, 46, 49-97, 99-105, 118-119, 121-134, 137-140, 143-186, 192-198, 214, 218-219, 239-240, 257-262, 265, 270-273, 286, 327-332, 337-338, 372-375, 378-381, 386-389, 398-401, 434-435, 438-441, 445"
+  .split(", ").flatMap(r => { const [a, b = a] = r.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); });
+
 let passed = 0, failed = 0;
 const check = (ok, what) => { if (ok) passed++; else { failed++; console.log("FAIL " + what); } };
 const settings = file => Object.entries(JSON.parse(fs.readFileSync(file, "utf8"))).filter(([k]) => k !== "sysex_name_map").flatMap(([, v]) => v);
@@ -20,9 +25,8 @@ const without = all.filter(p => p.midi === undefined).map(p => p.sysex_adress);
 check(String(without) === String(UNCLEAR), "every setting has one but the unclear: " + without + " (a new setting? say what it does over MIDI)");
 const code = fs.readFileSync(path.join(__dirname, "midi_only.js"), "utf8");
 check(WORDS.every(w => new RegExp(`^//   ${w}  `, "m").test(code)), "and midi_only.js explains each");
-// what the firmware's harp and chords send goes by these: never hidden
-check([2, 3, 8, 21, 30, 31, 35, 36, 40, 43, 44, 45, 47, 141, 215, 238, 243, 266, 340].every(a => midi[a] && midi[a] !== "none"), "velocity, keys, scales, layouts, ports and envelopes that end a harp note are shown");
-check([24, 97, 99, 122, 143, 197, 198, 286, 338, 372, 373].every(a => midi[a] === "none"), "reverb, oscillators, filters, octave change, drone and the output levels are sound only");
+const none = all.filter(p => p.midi === "none").map(p => p.sysex_adress).sort((a, b) => a - b);
+check(String(none) === String(NONE), "those the page hides are those known to be sound only: " + [...none.filter(a => !NONE.includes(a)), ...NONE.filter(a => !none.includes(a))]);
 
 // a sync: the firmware's file is this one without what is the page's own, with one setting changed and one new
 const at = fs.mkdtempSync(path.join(os.tmpdir(), "minicontrol-midi-"));

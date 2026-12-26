@@ -117,6 +117,7 @@ function redrawForMidi() {
   renderMidiOnly();
   renderQuick();
   renderSheet();
+  renderPedals();
 }
 
 function showMidiOnly(on) {
@@ -152,6 +153,8 @@ function setupMidiOnly() {
   if (!button) return;
   markSoundOnly();
   button.addEventListener('click', () => showMidiOnly(!midiOnlyOn()));
+  // one shown among every setting has no sheet to close: it goes as they do
+  document.getElementById('show-every-setting').addEventListener('click', () => { clearPeeks(); redrawForMidi(); });
   document.addEventListener('click', e => {
     const show = e.target.closest('[data-midi-show]');
     if (show) {
@@ -172,7 +175,11 @@ function setupMidiOnly() {
   }, true);
   let saved = false;
   try { saved = localStorage.getItem(MIDI_ONLY_KEY) === '1'; } catch (e) {}
-  if (saved) showMidiOnly(true);
+  if (!saved) return;
+  showMidiOnly(true);
+  // the page has opened a link to one setting (controls.js) before this was on, so it is shown again
+  const linked = location.hash.match(/^#setting-(\d+)$/);
+  if (linked && soundOnly(parseInt(linked[1]))) revealSetting(parseInt(linked[1]));
 }
 
 // once the pictures have taken their rows (envelope.js, filters.js, pedals.js); a page where one of them

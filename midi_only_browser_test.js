@@ -129,7 +129,8 @@ function installFake(list) {
   await press(page, "show-every-setting");
   const before = await seen(page);
   const control = NONE.filter(a => before.includes(a));
-  check(before.length > 390 && control.length > 170, `with the filter off nearly every setting is seen: ${before.length}, sound only ${control.length}`);
+  check(before.length > 390 && control.length === 182, `with the filter off nearly every setting is seen: ${before.length}, sound only ${control.length}`);
+  await page.evaluate(() => document.querySelectorAll("#parameters details.submenu").forEach(d => { d.open = true; }));
   const folds = () => page.evaluate(() => [...document.querySelectorAll("#parameters details")].map(d => +d.open).join(""));
   const foldsBefore = await folds();
   await page.evaluate(() => { device.sent = []; });
@@ -141,6 +142,17 @@ function installFake(list) {
   check(!after.some(a => !before.includes(a)), "nothing appears that wasn't there");
   check(await count(page) === `${control.length} sound-only settings hidden`, `the count beside the button: ${await count(page)}, seen to go ${control.length}`);
   check(await page.getAttribute("#midi-only", "aria-pressed") === "true", "the button is pressed");
+
+  // the envelopes' rows, some of them still wanted, are there without unfolding the picture they were under;
+  // and what goes with a hidden row isn't left behind
+  const plain = await page.evaluate(() => {
+    document.querySelectorAll("#parameters details.submenu").forEach(d => { d.open = true; });
+    const out = [43, 44, 45, 47, 141].filter(a => !document.getElementById("param-" + a).checkVisibility());
+    const left = ["user-kit", "talk-vocoder"].filter(id => document.getElementById(id).checkVisibility());
+    return { out, left };
+  });
+  check(!plain.out.length, "the envelopes' MIDI settings are in plain rows: missing " + plain.out);
+  check(!plain.left.length, "your own drum kit and the vocoder's voice go with their settings: " + plain.left);
 
   // nothing left standing empty: a heading with nothing under it, a fold or a sheet with nothing in it
   const empty = await page.evaluate(() => {
@@ -183,6 +195,7 @@ function installFake(list) {
   check(`${sum} sound-only settings hidden` === await count(page), `the sheets add up to the count: ${sum}, ${await count(page)}`);
   const pedals = await page.evaluate(() => [...document.querySelectorAll(".map-pedal")].filter(p => p.checkVisibility()).map(p => p.dataset.sheet));
   check(String(pedals) === "tuning,effects,phone", "under the drawing, drone and vocoder have gone: " + pedals);
+  check(await page.evaluate(() => document.querySelector('[data-status="effects"]').textContent) === "", "and the effects button doesn't tell the reverb");
 
   // the link in a sheet turns it off, and the focus stays in the sheet
   await page.evaluate(() => openSheet("chord"));
@@ -195,7 +208,6 @@ function installFake(list) {
   const attack = all.find(p => p.sysex_adress === 85);
   check(/ · sound only, hidden$/.test(await find(page, attack.name, 85)), "search marks a hidden setting: " + await find(page, attack.name, 85));
   check(!/hidden/.test(await find(page, "transpose", 30)), "and only those");
-  const kept = await seen(page.context().pages()[0], "#harp-sheet");
   for (const [sysex, sheet] of [[85, "harp"], [46, "harp"], [52, "harp"], [49, "harp"], [388, "chord"], [122, "chord"], [337, "rhythm"], [373, "drone"], [260, "vocoder"], [24, "effects"]]) {
     await page.evaluate(s => openSheet(s), sheet);
     const plain = await seen(page, `#${sheet}-sheet`), before = parseInt(await note(page, sheet));
@@ -236,6 +248,7 @@ function installFake(list) {
   const everyNow = (await seen(page)).filter(a => NONE.includes(a));
   check(String(everyNow) === "184", "with every setting on, one hidden setting is shown at a time: " + everyNow);
   await press(page, "show-every-setting");
+  check(!await page.evaluate(() => document.querySelector(".midi-peek")) && await count(page) === "182 sound-only settings hidden", "and hidden again as every setting goes: " + await count(page));
 
   // the sheets drawn apart: the joystick's bend and vibrato, and the harp's organ settings
   await page.evaluate(() => { setParam(243, 11); setParam(396, 1); setParam(264, 13); openControlSheet("stick"); });
@@ -296,6 +309,17 @@ function installFake(list) {
   await ready(page);
   await page.waitForTimeout(100);
   check(await page.evaluate(() => midiOnlyOn()) && await count(page) === `${control.length} sound-only settings hidden`, "still on after a reload: " + await count(page));
+  // a link to a hidden setting, the page opened by it
+  for (const a of [85, 122]) {
+    await page.evaluate(a => { history.replaceState(null, "", `#setting-${a}`); }, a);
+    await page.reload();
+    await ready(page);
+    await page.waitForTimeout(150);
+    check(await page.evaluate(a => { const e = document.getElementById("param-" + a), s = e.classList.contains("wave-select") ? e.nextElementSibling : e, b = s.getBoundingClientRect(); return s.checkVisibility() && b.top > 0 && b.bottom < innerHeight; }, a), `a link to setting ${a} shows it`);
+    await shut(page);
+    check(await count(page) === "182 sound-only settings hidden", "till its sheet is closed: " + await count(page));
+  }
+  await page.evaluate(() => history.replaceState(null, "", location.pathname));
   await press(page, "midi-only");
   await page.reload();
   await ready(page);

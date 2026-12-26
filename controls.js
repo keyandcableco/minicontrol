@@ -902,7 +902,7 @@ function renderPedals() {
   const status = {
     tuning: `${KEY_NAMES[num(35)] ?? 'C'} · ${valueText(237, num(237)).toLowerCase()}`,
     drone: num(372) ? valueText(372, num(372)).toLowerCase() : 'off',
-    effects: `reverb ${valueText(24, num(24))}`,
+    effects: midiHides(24) ? '' : `reverb ${valueText(24, num(24))}`,
     vocoder: num(260) ? `${num(260)}%` : 'off',
     phone: num(311) || num(303) || num(307) ? 'following' : '',
   };
