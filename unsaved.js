@@ -35,6 +35,7 @@ const unsaved = {
   pages: [],            // the page 0 of each, as one passed over may be the one waited for
   page1Asked: 0,        // when page 1 was asked for, for the first of those, and
   page1Turn: 0,         // after how many settings sent
+  page1Last: [0, 0],    // the same two for the last time it was asked for
   sent: [],             // the settings sent lately: [address, value, when, turn]
   turn: 0,              // how many have been sent
   writes: [],           // when the last saves and resets were sent
@@ -56,6 +57,7 @@ const UNSAVED_ASK_AFTER = 150;   // ms: another report is asked for once changes
 const UNSAVED_TRIP = 100;        // ms: what a report takes to come, at most
 const UNSAVED_TAKES = 0.5;       // ms: what the minichord needs for a setting, when many are sent at once
 const UNSAVED_WRITES = 320;      // ms: and for a save or a reset, when it does nothing else (160 to 314 measured)
+const UNSAVED_UNHEARD = 4000;    // ms: how long the cable can be out before the page hears of it, at most (2300 to 2600 measured)
 const UNSAVED_ASK_LASTS = 1000;  // ms: and a snapshot's
 const KEY_CHOSEN = 35;           // the key, which can be chosen on the minichord
 const DOUBLE_TAPS = [[200, 201], [209, 210], [211, 212]];   // each pair's target and value
@@ -130,11 +132,12 @@ function unsavedChange() {
 function unsavedSent(address, value) {
   if (address) {
     const now = Date.now();
-    if (unsaved.sent.length && now - unsaved.sent[0][2] > 2 * UNSAVED_SAVE_WAIT) unsaved.sent = unsaved.sent.filter(([, , at]) => now - at < UNSAVED_SAVE_WAIT);
+    if (unsaved.sent.length && now - unsaved.sent[0][2] > 2 * UNSAVED_SAVE_WAIT) unsaved.sent = unsaved.sent.filter(([, , at]) => now - at < UNSAVED_UNHEARD);
     unsaved.sent.push([address, value, now, ++unsaved.turn]);
     return;
   }
   const command = value & 127;
+  if (command === 7) unsaved.page1Last = [Date.now(), unsaved.turn];
   if (command === 7 && controller.pendingDump) {   // a report's page 0 has just come
     if (!unsaved.together) { unsaved.page1Asked = Date.now(); unsaved.page1Turn = unsaved.turn; }
     reportIn(controller.pendingDump.bankNumber);
@@ -217,13 +220,21 @@ function copyOfLive() {
   return values;
 }
 
-// What was unsaved and may still be: what differs now, and what did before a save the minichord hasn't answered, as
-// the cable can be out for seconds before the page hears of it. Each with the value before it, and the live one.
+// What was unsaved and may still be: what differs now, and what did before a save the minichord hasn't answered.
+// The cable can be out for seconds before the page hears of it, so a setting sent lately may never have got there,
+// and is among them whatever it was sent. Each with the value before it, and the live one, or null for those.
 function changesToCarry() {
-  const entries = new Map();
-  for (const [a, was] of [...unsaved.undone?.entries || [], ...[...unsaved.changed.values()].flatMap(change => change.addresses)])
-    if (was !== undefined && !entries.has(a)) entries.set(a, [a, was, currentValues[a]]);
+  const entries = new Map(), counted = countedParams(), now = Date.now();
+  const lately = new Set(unsaved.sent.filter(([a, , at]) => counted.has(a) && now - at < UNSAVED_UNHEARD).map(([a]) => a));
+  const differ = [...unsaved.changed.values()].flatMap(change => change.addresses);
+  for (const [a, was] of [...unsaved.undone?.entries || [], ...differ, ...[...lately].map(a => [a, unsaved.values?.[a]])])
+    if (was !== undefined && !entries.has(a)) entries.set(a, [a, was, lately.has(a) ? null : currentValues[a]]);
   return entries.size ? { bank: unsaved.undone?.bank ?? currentBankNumber, entries: [...entries.values()] } : null;
+}
+// Those that are still there, now it is back: any value but the one before will do for one that may not have got there
+function stillCarried({ bank, entries }) {
+  const there = entries.filter(([a, was, live]) => currentValues[a] === undefined || (live === null ? currentValues[a] !== was : currentValues[a] === live));
+  return there.length ? { bank, entries: there } : null;
 }
 
 // The minichord has gone. On its own it may save what is live, or drop it, so nothing is known once it is
@@ -235,6 +246,7 @@ function unsavedLost() {
   unsaved.known = false;
   unsaved.older = unsaved.swapped = 0;
   unsaved.waiting = "connected";
+  unsaved.since = unsaved.loaded = Date.now();   // what was sent before says nothing of what is there once it is back
   unsaved.bank = null;
   unsaved.editsTaken = unsaved.edits;
   unsaved.asks = [];
@@ -382,7 +394,8 @@ function readReport({ bank, newBank, before, together, unasked, short, exact }) 
     if (short) for (const a in copy) if (!(a in unsaved.values)) unsaved.values[a] = copy[a];
     unsaved.tapped.clear();
     if (unsaved.known || unsaved.carried?.bank !== bank) unsaved.carried = null;
-    for (const [a, was, live] of unsaved.carried?.entries || []) if (currentValues[a] === live) unsaved.values[a] = was;
+    if (unsaved.carried) unsaved.carried = stillCarried(unsaved.carried);
+    for (const [a, was] of unsaved.carried?.entries || []) unsaved.values[a] = was;
   } else {
     if (short) for (const a in before) if (a >= controller.page_size && currentValues[a] === undefined) currentValues[a] = before[a];
     if (unasked) followDoubleTap(before);
@@ -401,6 +414,12 @@ function behindAt(at) {
 // a setting the report to compare with came without, here now and not changed from here meanwhile
 function knownNow(a, before, value) {
   if (unsaved.values && unsaved.values[a] === undefined && before === undefined && !sentSince(+a, value)) unsaved.values[a] = value;
+}
+// Page 1 can be asked for twice, for two reports at once, and only the first answer is waited for. Whether the other,
+// coming by itself, is from before this setting was changed here:
+function sentSincePage1(address) {
+  const [at, asked] = unsaved.page1Last;
+  return Date.now() - at < UNSAVED_TRIP + behindAt(at) && unsaved.sent.some(([a, , , turn]) => a === address && turn > asked);
 }
 // whether a value the minichord reports is one sent to it since the bank was loaded
 function sentSince(address, value, since = unsaved.loaded) {

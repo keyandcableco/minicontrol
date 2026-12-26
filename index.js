@@ -887,7 +887,7 @@ function handlePage(values) {
   let changed = false;
   values.forEach((value, sysex) => {
     const param = findParameterBySysex(sysex);
-    if (!param || currentValues[sysex] === value) return;
+    if (!param || currentValues[sysex] === value || sentSincePage1(sysex)) return;
     knownNow(sysex, currentValues[sysex], value);   // come late: not a change
     currentValues[sysex] = value;
     applyUIValue(param, value);

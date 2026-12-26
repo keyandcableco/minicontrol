@@ -348,6 +348,7 @@ function installFake(version) {
     await calm(page);
     await slide(page, 25, 35);
     await settle(page);
+    await page.waitForTimeout(4100);   // UNSAVED_UNHEARD: long enough that it surely got there
     await device(page, "d.unplug()");
     await device(page, "(d.knob(4, 900), d.button(true), d.button(false))");   // on battery: saved by itself
     await device(page, "d.live[25] = d.banks[d.bank][25] = 12");
@@ -501,6 +502,44 @@ function installFake(version) {
     check(await said(page) === "1 change, maybe not saved" && await page.evaluate(() => unsavedEdits && unsaved.changed.has(25)), "a save that never arrived: its change is still worth a warning: " + await said(page));
     await press(page, "load-bank-btn");
     await calm(page);
+
+    // the same setting moved on after that save, and one dragged on, or back to what the bank holds, with the cable out
+    const comesBack = async before => { await before(); await page.waitForTimeout(300); await device(page, "(d.unplug(), d.replug())"); await page.waitForTimeout(400); await calm(page); const text = await said(page); await press(page, "load-bank-btn"); await calm(page); return text; };
+    const bankHas = await device(page, "[25, 259].map(a => d.banks[d.bank][a])");
+    for (const [k, a] of [25, 259].entries()) {
+      const moved = async (...then) => { await slide(page, a, bankHas[k] + 3); await settle(page); await device(page, "d.plugged = false"); for (const next of then) await next(); };
+      const text = [await comesBack(() => moved(() => press(page, "save-to-bank-btn"), () => slide(page, a, bankHas[k] + 5))),
+        await comesBack(() => moved(() => slide(page, a, bankHas[k] + 5))),
+        await comesBack(() => moved(() => slide(page, a, bankHas[k]))),
+        await comesBack(() => moved(() => slide(page, a, bankHas[k]), () => press(page, "save-to-bank-btn")))];
+      check(text.every(t => t === "1 change, maybe not saved"), `${a} changed, then moved on with the cable out: still worth a warning: ` + text.join(" | "));
+      // but not one that was put back before, or never got there
+      const none = [await comesBack(async () => { await slide(page, a, bankHas[k] + 3); await settle(page); await revert(page, a); await settle(page); }),
+        await comesBack(async () => { await device(page, "d.plugged = false"); await slide(page, a, bankHas[k] + 3); }),
+        await comesBack(async () => { await slide(page, a, bankHas[k] + 3); await settle(page); await press(page, "save-to-bank-btn"); await settle(page); bankHas[k] += 3; })];
+      check(none.every(t => t === "saved state unknown"), `${a} reverted, never arrived or saved before the cable went: no warning: ` + none.join(" | "));
+    }
+    // and once back, a change is only a change
+    await device(page, "(d.unplug(), d.replug())");
+    await page.waitForTimeout(400);
+    await calm(page);
+    await slide(page, 25, bankHas[0] + 2);
+    check(await said(page) === "1 change since connecting", "nothing was unsaved as it went, so a change after it is back is only that: " + await said(page));
+    await press(page, "load-bank-btn");
+    await calm(page);
+
+    // changed right after two reports came together: the second one's page 1 is from before that
+    await device(page, "d.delay = 12");
+    for (const wait of [30, 38, 46]) {
+      await page.evaluate(async ([wait, v]) => { let asked = 0; device.took = m => { if (!m[1] && !m[2] && m[3] === 7) device.delay = ++asked === 2 ? 45 : 12; }; document.getElementById("load-bank-btn").click(); device.key((device.live[35] + 1) % 12); await new Promise(r => setTimeout(r, wait));
+        const e = document.getElementById("param-259"); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); }, [wait, bankHas[1] + 4]);
+      await settle(page);
+      check(await page.evaluate(() => currentValues[259] === device.live[259] && unsaved.changed.has(259)), `a change on page 1, ${wait} ms after two reports at once, isn't lost: ` + await said(page));
+      await device(page, "(d.took = null, d.delay = 12)");
+      await press(page, "load-bank-btn");
+      await calm(page);
+    }
+    await device(page, "d.delay = 3");
 
     // a slider that shows a number, though its values have names
     for (const a of [23, 40, 120, 189]) {
