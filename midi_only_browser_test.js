@@ -251,6 +251,22 @@ function installFake(list) {
   await press(page, "midi-only");
   check(organOff === 2 && await organ() === 0, `the organ under harp voice too: ${organOff}, ${await organ()}`);
 
+  // with the count of unsaved changes (unsaved.js), once that is in the page: a hidden setting still counts,
+  // its line goes with its row, and the count leads to both
+  if (await page.evaluate(() => typeof paintMarks === "function")) {
+    await page.evaluate(() => { if (!midiOnlyOn()) showMidiOnly(true); for (const m of [...unsaved.changed.keys()]) revertChange(m); });
+    await page.waitForTimeout(800);
+    await page.evaluate(() => { openSheet("harp"); document.querySelectorAll("#harp-sheet details").forEach(d => { d.open = true; }); setParam(85, 40); paintMarks(true); });
+    const line = () => page.evaluate(() => { const m = document.querySelector('.saved-mark[data-change="85"]'); return m ? m.checkVisibility() : null; });
+    check(await line() === false && await page.evaluate(() => unsaved.changed.has(85)), "a hidden setting's change counts, and its line is hidden with it: " + await line());
+    await shut(page);
+    await page.evaluate(() => showChange(85));
+    await page.waitForTimeout(80);
+    check(await line() === true && await page.evaluate(() => document.activeElement.id) === "param-85", "going to the change shows the setting and its line");
+    await shut(page);
+    check(await line() === false, "till the sheet is closed");
+  }
+
   // in every theme, what is typed, found and said here can be read against the page behind it
   await page.fill("#finder-input", "reverb level");
   const faint = await page.evaluate(async () => {

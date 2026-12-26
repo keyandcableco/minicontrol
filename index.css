@@ -827,6 +827,7 @@
     /* "MIDI only" (midi_only.js): what changes only the minichord's own sound goes, but for a setting
        the search has just shown. A sheet with nothing left still opens, to say so */
     .midi-only .sound-only:not(.midi-peek, [popover]),
+    .midi-only .sound-only:not(.midi-peek) + .saved-mark,   /* the line on its unsaved change (unsaved.js) */
     .midi-only .show-all > .sound-only[popover]:not(.midi-peek, :popover-open),
     .midi-only #parameters .picture > :not(.exact-values),
     .midi-only .picture > .exact-values > summary,
