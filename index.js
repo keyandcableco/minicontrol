@@ -383,8 +383,8 @@ function markEdited(byHand = true) {
 }
 
 // the live settings are now what this bank holds: "loaded", "saved" or "reset" (unsaved.js)
-function markClean(how, bank) {
-  unsavedClean(how, bank);
+function markClean(how, bank, walked) {
+  unsavedClean(how, bank, walked);
   refreshStatus();
 }
 

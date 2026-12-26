@@ -221,8 +221,7 @@ async function returnToBank(bank) {
     try { await controller.readBank(bank, 3000, true); loaded = true; } catch (e) { }
   }
   snapshotBank = -1;
-  asksAnswered();
-  markClean(loaded ? "loaded" : "lost", bank);
+  markClean(loaded ? "loaded" : "lost", bank, true);
   controller.requestCurrentData();
 }
 

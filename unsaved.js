@@ -169,11 +169,6 @@ function asksStillOut() {
   const now = Date.now();
   unsaved.asks = unsaved.asks.filter(([at, command]) => now - at < (command === 6 ? UNSAVED_ASK_LASTS : UNSAVED_SAVE_WAIT));
 }
-// A walk through the banks has ended, and whoever read them had the reports (banks.js). With page 1 each was matched
-// as it came (unsavedSent); firmware without it has no such sign.
-function asksAnswered() {
-  if (!controller.has_page1) unsaved.asks = [];
-}
 function askSoon() {
   clearTimeout(unsaved.askTimer);
   unsaved.askTimer = setTimeout(() => { unsaved.askTimer = null; controller.requestCurrentData(); }, UNSAVED_ASK_AFTER);
@@ -185,9 +180,11 @@ function askNoMore() {
 
 // The page has just loaded, saved or reset a bank: its report will be what the bank holds. After a save
 // the live settings already are, so there is something to compare with meanwhile. "lost": it tried to load one,
-// and the minichord didn't answer.
-function unsavedClean(how, bank = null) {
+// and the minichord didn't answer. "walked": at the end of a walk through the banks, whose reports went to whoever read
+// them (banks.js). With page 1 each was matched as it came (unsavedSent); firmware without it has no such sign.
+function unsavedClean(how, bank = null, walked = false) {
   if (how === "lost" || !controller.isConnected()) return unsavedLost();
+  if (walked && !controller.has_page1) unsaved.asks = [];
   askNoMore();
   unsaved.undone = changesToCarry();
   // the command's own is the last asked for, unless a walk through the banks has just had it
