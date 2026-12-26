@@ -769,11 +769,15 @@
     /* finding a setting by name, and showing every setting */
     .settings-finder {
       display: grid;
-      grid-template-columns: minmax(0, 520px) auto;
+      grid-template-columns: minmax(0, 520px) auto auto;
       justify-content: start;
       align-items: center;
       gap: 10px;
       margin: 10px 0 20px;
+    }
+    @media screen and (max-width: 700px) {
+      .settings-finder { grid-template-columns: auto auto; }
+      #finder-input { grid-column: 1 / -1; }
     }
     #finder-input {
       width: 100%;
@@ -785,7 +789,8 @@
       color: var(--text-primary);
       font: inherit;
     }
-    #show-every-setting[aria-pressed="false"] {
+    #show-every-setting[aria-pressed="false"],
+    #midi-only[aria-pressed="false"] {
       background: transparent;
       color: var(--text-primary);
       box-shadow: inset 0 0 0 1.5px var(--primary-color);
@@ -819,6 +824,46 @@
       opacity: 0.65;
       text-align: right;
     }
+    /* "MIDI only" (midi_only.js): what changes only the minichord's own sound goes, but for a setting
+       the search has just shown. A sheet with nothing left still opens, to say so */
+    .midi-only .sound-only:not(.midi-peek, [popover]),
+    .midi-only .show-all > .sound-only[popover]:not(.midi-peek, :popover-open),
+    .midi-only #parameters .picture > :not(.exact-values),
+    .midi-only .picture > .exact-values > summary,
+    .midi-only [popover]:not(:has(.unheard:not(.sound-only, .sheet-quick), .unheard.midi-peek)) .voice-legend,
+    .midi-only .cs-layer:not(:has(> :not(h3))) {
+      display: none !important;
+    }
+    /* what is left of a picture is plain rows, an effect's card too */
+    .midi-only #parameters .picture { margin: 0; padding: 0; border: none; background: none; box-shadow: none; }
+    .midi-only .pedal-row { display: block; margin: 0; }
+    .midi-only-note {
+      grid-column: 1 / -1;
+      max-width: 620px;
+      margin: 0;
+      font-size: 0.9em;
+      line-height: 1.5;
+    }
+    .midi-note { margin-bottom: 10px; }
+    /* a link in a sentence, in every theme's dress */
+    :is(#parameters, #settings-finder) .midi-link,
+    :is(#parameters, #settings-finder) .midi-link:hover {
+      display: inline;
+      margin: 0;
+      padding: 0;
+      border: none;
+      background: none !important;
+      box-shadow: none;
+      transform: none;
+      color: inherit !important;
+      font: inherit;
+      letter-spacing: inherit;
+      text-align: inherit;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    :is(#parameters, #settings-finder) .midi-link::before,
+    :is(#parameters, #settings-finder) .midi-link::after { content: none; }
     .cs-dim { font-weight: normal; opacity: 0.6; }
     /* the toolbar: a few small labelled groups, wrapping as the window narrows */
     .toolbar {

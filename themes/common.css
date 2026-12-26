@@ -105,7 +105,8 @@
 /* the drawing's layer not shown, as a button that is off; its list and the sheet's choices as
    plain rows, not buttons */
 [data-themed] .map-layers button[aria-pressed="false"],
-[data-themed] #show-every-setting[aria-pressed="false"] {
+[data-themed] #show-every-setting[aria-pressed="false"],
+[data-themed] #midi-only[aria-pressed="false"] {
   background: var(--t-button-off) !important;
   color: var(--t-button-off-ink) !important;
 }
@@ -175,6 +176,8 @@
 
 /* text sitting straight on the page, outside the panels, which on some themes is dark */
 [data-themed] #instruction_zone { color: var(--t-page-ink, var(--t-dim)); }
+[data-themed] .settings-finder { color: var(--t-page-ink, var(--t-ink)); }
+[data-themed] #finder-input { color: inherit; }
 [data-themed] #instruction_zone a { color: var(--t-page-link, var(--t-link)); }
 
 /* The open list of a dropdown. A theme whose buttons are see-through (chiptune, notebook) left the

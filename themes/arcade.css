@@ -175,7 +175,8 @@
 [data-theme="arcade"] #map-svg .map-value { font-size: 26px; }
 [data-theme="arcade"] #map-svg .map-chord { font-size: 20px !important; }
 [data-theme="arcade"] .map-layers button[aria-pressed="false"],
-[data-theme="arcade"] #show-every-setting[aria-pressed="false"] {
+[data-theme="arcade"] #show-every-setting[aria-pressed="false"],
+[data-theme="arcade"] #midi-only[aria-pressed="false"] {
   background: var(--plum) !important;
   color: var(--dim) !important;
 }

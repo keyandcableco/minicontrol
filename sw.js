@@ -27,6 +27,7 @@ const SHELL = [
   'kit-formats/aiff.js',
   'flash.js',
   'update.js',
+  'midi_only.js',
   'controls.js',
   'envelope.js',
   'waveforms.js',

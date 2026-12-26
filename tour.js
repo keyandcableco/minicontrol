@@ -90,7 +90,7 @@ const TOUR_STEPS = [
   { target: '.describe-group', title: 'Describe',
     text: 'Say what you want in words: warm pad chords, make bank 5 louder, key signature to E minor. The page describes the live sound here too. The words are read by rules on this page and never sent anywhere.' },
   { target: '#settings-finder', title: 'Any setting by name',
-    text: 'Type reverb, attack or MIDI channel and the page opens the sheet that holds it. Show every setting lays the whole page out at once, every setting in its section.' },
+    text: 'Type reverb, attack or MIDI channel and the page opens the sheet that holds it. Show every setting lays the whole page out at once, every setting in its section. For playing other instruments over MIDI, MIDI only hides what changes just the minichord\'s own sound.' },
   { target: '.settings-toggle', title: 'The settings drawer',
     text: 'What is reached for now and then: how to connect, device and MIDI, the firmware, all twelve banks at once, the vocoder voice, the theme, and reset.' },
   { target: '#settings-device', title: 'Device and MIDI', before: () => tourShow('settings-drawer'),
