@@ -7,9 +7,9 @@
 // It needs playwright-core and Chrome, found as kits_browser_test.js finds them (PLAYWRIGHT_CORE, CHROME).
 //     node unsaved_browser_test.js                    everything
 //     node unsaved_browser_test.js steps|sizes        one part, so they can run side by side
-//     node unsaved_browser_test.js walks [40] [1]     so many random walks, from this seed
-//                                                     (some 15 actions a second: about 1 in 200 still ends wrong, nearly
-//                                                     all with a minichord ten times slower than the real one)
+//     node unsaved_browser_test.js walks [40] [1] [133]  so many random walks, from this seed, on this firmware
+//                                                     (some 15 actions a second: about 1 in 100 still ends wrong, most
+//                                                     of them with a minichord ten times slower than the real one)
 //     node unsaved_browser_test.js shots FOLDER       screenshots
 
 const http = require("http");
@@ -345,6 +345,9 @@ function installFake(version) {
     await page.waitForTimeout(400);
     await calm(page);
     check(await said(page) === "1 change, maybe not saved" && await page.evaluate(() => unsavedEdits), "back: what was unsaved is still worth a warning: " + await said(page));
+    await revert(page, 25);
+    await slide(page, 26, 9);
+    check(await said(page) === "1 change since connecting", "and once that is reverted, another is only a change: " + await said(page));
     await press(page, "load-bank-btn");
     await calm(page);
     await slide(page, 25, 35);
@@ -783,6 +786,23 @@ function installFake(version) {
     await calm(page);
     await slide(page, 24, 11);
     check(await said(page) === "1 unsaved" && !page.errors.length, "firmware 30: a change is counted: " + await said(page) + page.errors);
+    // the reports of a walk through the banks aren't waited for once it is over
+    const walked = async () => { await page.evaluate(() => backupAllBanks()); await page.waitForTimeout(800); await settle(page); };
+    await walked();
+    await device(page, "d.button(true)");
+    await calm(page);
+    check(await said(page) === "", "firmware 30: a bank button soon after a backup is no change: " + await said(page));
+    await walked();
+    await device(page, "d.key((d.live[35] + 1) % 12)");
+    await settle(page);
+    check(await said(page) === "1 unsaved", "firmware 30: a key soon after a backup is one: " + await said(page));
+    await press(page, "load-bank-btn");
+    await calm(page);
+    await walked();
+    await press(page, "randomise_btn");
+    await page.waitForTimeout(300);
+    await settle(page);
+    check(await page.evaluate(() => unsaved.changed.size > 50 && [...unsaved.changed.values()].every(c => c.sure)), "firmware 30: randomised soon after a backup, each change has its saved value: " + await said(page));
     await page.context().close();
 
   }
@@ -849,10 +869,10 @@ function installFake(version) {
     // ---- random walks: the page and a hand on the minichord by turns or at once, and the count is right once all is quiet ----
     const walks = parseInt(process.argv[3] ?? 40);
     let seed = parseInt(process.argv[4] ?? 1);
-    const PAGES = 4;
+    const PAGES = 4, firmware = parseInt(process.argv[5] ?? 133);
     let ended = 0;
     await Promise.all(Array.from({ length: PAGES }, async (_, k) => {
-      const page = await open();
+      const page = await open(firmware);
       for (let w = k; w < walks; w += PAGES) {
         const result = await page.evaluate(async start => {
           let s = start * 7919 + 13;
@@ -860,7 +880,7 @@ function installFake(version) {
           const pause = ms => new Promise(r => setTimeout(r, ms)), log = [];
           const quiet = async () => { for (let q = 0; q < 4;) { await pause(12); q = device.idle() && !controller.pendingDump ? q + 1 : 0; } };
           const click = id => document.getElementById(id).click();
-          const SLIDERS = [24, 25, 26, 36, 37, 38, 42, 44, 259, 270, 288, 302].filter(a => document.getElementById('param-' + a)?.type === 'range'), bank = b => { document.getElementById("bank_number_selection").value = b; };
+          const SLIDERS = [24, 25, 26, 36, 37, 38, 42, 44, 259, 270, 288, 302].filter(a => (a < 256 || controller.has_page1) && document.getElementById('param-' + a)?.type === 'range'), bank = b => { document.getElementById("bank_number_selection").value = b; };
           const behind = start % 4 === 0;
           device.delay = 1 + n(12); device.pace = behind ? 1 : 10; device.flash = n(2) ? 160 + n(155) : 0;
           bank(n(12)); click("load-bank-btn"); await quiet(); await pause(650);
