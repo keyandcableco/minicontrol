@@ -1240,6 +1240,7 @@ function setLive(address, value) {
   currentValues[address] = value;
   controller.sendParameter(address, value);
   if (typeof applyUIValue === "function") applyUIValue(param, value);
+  if (typeof refreshUnsaved === "function") refreshUnsaved();
 }
 
 // ---- reading what the player gives -------------------------------------------------------------------

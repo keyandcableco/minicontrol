@@ -14,6 +14,7 @@ const SHELL = [
   'index.html',
   'index.css',
   'index.js',
+  'unsaved.js',
   'banks.js',
   'banksets.js',
   'banksets.json',

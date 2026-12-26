@@ -61,6 +61,7 @@
         <span id="notification-bubble">
           <span id="dot">●</span>
           <span id="connection-text"></span>
+          <button type="button" id="unsaved-count" class="always-on" popovertarget="unsaved-note" hidden></button>
         </span>
         <span id="tour-nudge" class="tour-nudge" hidden>New here? <button type="button" class="always-on" data-tour-start>take the tour</button> <button type="button" class="always-on tour-nudge-close" id="tour-nudge-close" aria-label="not now">✕</button></span>
       </div>
@@ -114,7 +115,7 @@
                 <button id="snapshot-btn" class="inactive" version="0.21" title="remember the live settings, so every change after this can be undone">snapshot</button>
               </div>
               <div class="button_div">
-                <button id="revert-btn" class="inactive" version="0.21" title="put back the settings as they were at the snapshot">revert</button>
+                <button id="revert-btn" class="inactive" version="0.21" title="put back the settings as they were at the snapshot">back to snapshot</button>
               </div>
               <div class="button_div">
                 <button id="randomise_btn" class="inactive" version="0.01" title="replace the live sound with a random one near a shared preset; save to a bank to keep it">randomise</button>
@@ -231,6 +232,8 @@
       </div>
       <div id="controls-sheet-body" class="controls-sheet-body"></div>
     </div>
+    <!-- what the count of unsaved changes takes in and what it can't (unsaved.js fills it) -->
+    <div id="unsaved-note" popover role="note"></div>
     <!-- the minishop's presets, to hear one on the minichord and save it to a bank (index.js fills
          the list). The idea is Sound Lab's. -->
     <div id="minishop-sheet" class="minishop-sheet" popover aria-labelledby="minishop-title">
@@ -7281,6 +7284,7 @@ sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</code></pre>
   <!-- say-thanks -->
   <p style="text-align:center;margin:28px 0 18px;font-size:14px;opacity:0.8">minicontrol by <a href="https://keyandcable.com/projects.html" target="_blank" rel="noopener" style="color:inherit">The Key &amp; Cable Company</a> &middot; <a href="https://keyandcable.com/thanks.html" target="_blank" rel="noopener" style="color:inherit;font-weight:bold">Say thanks</a></p>
   <script src="minichordcontroller.js"></script>
+  <script src="unsaved.js"></script>
   <script src="index.js"></script>
   <script src="banks.js"></script>
   <script src="banksets.js"></script>

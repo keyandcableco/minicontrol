@@ -58,7 +58,7 @@ const TOUR_STEPS = [
   { target: '[aria-labelledby="tool-bank"]', title: 'The banks',
     text: 'The minichord keeps twelve banks, one preset each. Choose a bank here: load switches the minichord to it, save keeps the live sound in it. Every change on this page reaches the minichord at once, but is lost at the next bank change unless you save it.' },
   { target: ['[aria-labelledby="tool-name"]', '[aria-labelledby="tool-sound"]'], title: 'The live sound',
-    text: 'Name the live sound, up to 24 letters; save keeps the name with the preset. Snapshot remembers the settings so you can try things and revert. Randomise makes a new sound near a shared preset.' },
+    text: 'Name the live sound, up to 24 letters; save keeps the name with the preset. Snapshot remembers the settings so you can try things and go back. Randomise makes a new sound near a shared preset.' },
   { target: '[aria-labelledby="tool-share"]', title: 'Preset codes and the minishop',
     text: 'Copy puts the live sound on the clipboard as a preset code, to keep or to share; paste loads one. The minishop has presets players have shared, to hear on the minichord and save to a bank.' },
   { target: ['[aria-labelledby="tool-looper"]', '[aria-labelledby="tool-chord-memory"]'], title: 'Looper and chord memory',
