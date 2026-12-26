@@ -15,7 +15,8 @@ const unsaved = {
   doubt: new Set(),     // locked as the bank loaded, so what the bank itself holds there didn't show
   waiting: "connected", // what the next report follows: "connected", "loaded", "saved" or "reset"; null when it is none of them
   bank: null,           // the bank that one will be of, where the page knows
-  since: 0,             // when that wait began
+  since: 0,             // when that wait began, and
+  sinceTurn: 0,         // after how many settings sent
   loaded: 0,            // when the bank was loaded or saved, as near as the page knows
   taken: 0,             // when `values` came in, and
   settle: 0,            // how long after that a report still replaces them
@@ -26,10 +27,11 @@ const unsaved = {
   edits: 0,             // changes made from the page, counted to tell whether there was one since
   editsTaken: 0,        // that count when the wait for `values` began
   editsAsked: 0,        // that count when a report was last asked for: a report may be older than a change made since
-  asks: [],             // each report asked for and not yet come: [when, by which command]
+  asks: [],             // each report asked for and not yet come: [when, by which command, the bank it will be of or null]
   askTimer: null,
   unasked: null,        // whether one the page didn't ask for is among those in since the last was read, and
   together: 0,          // how many those are: the last stands for all of them, but for
+  matched: 0,           // of those, how many the page asked for
   pages: [],            // the page 0 of each, as one passed over may be the one waited for
   page1Asked: 0,        // when page 1 was asked for, for the first of those, and
   page1Turn: 0,         // after how many settings sent
@@ -37,8 +39,8 @@ const unsaved = {
   turn: 0,              // how many have been sent
   writes: [],           // when the last saves and resets were sent
   swapped: 0,           // when the snapshot was last gone back to, which changes any setting
-  shown: 0,             // what was sent up to then the last report shows, and
-  shownTurn: 0,         // for its page 1, what was sent up to that turn
+  shown: 0,             // when what the last report has was sent, and
+  shownTurn: [0, 0],    // up to which of the settings sent, for page 0 and for page 1
   askedPage1: false,    // a report came without its page 1, and another has been asked for
   tapped: new Map(),    // held by an engaged double tap: address -> { value: what it put there, under: what a save keeps }
   undone: null,         // the changes there were before a load, a save or a reset, till the minichord has answered it
@@ -135,24 +137,27 @@ function unsavedSent(address, value) {
   const command = value & 127;
   if (command === 7 && controller.pendingDump) {   // a report's page 0 has just come
     if (!unsaved.together) { unsaved.page1Asked = Date.now(); unsaved.page1Turn = unsaved.turn; }
-    reportIn();
+    reportIn(controller.pendingDump.bankNumber);
     unsaved.pages.push(controller.pendingDump);
   }
   if (command > 6 || command === 5) return;
   if (command === 6) unsaved.swapped = Date.now();
   if (command < 4 && command > 0) unsaved.writes = [...unsaved.writes.slice(-4), Date.now()];
-  unsaved.asks.push([Date.now(), command]);
+  unsaved.asks.push([Date.now(), command, command === 1 ? 0 : command > 1 && command < 5 ? value >> 7 : null]);
   unsaved.editsAsked = unsaved.edits;
 }
 // A report has come: one the page asked for, or the minichord's own doing. Two close together are read as one.
-function reportIn() {
+// They come in the order asked for; one of another bank than the next will be of is the minichord's own.
+function reportIn(bank) {
   asksStillOut();
-  unsaved.unasked = unsaved.asks.shift() === undefined || !!unsaved.unasked;
+  const next = unsaved.asks[0], asked = !!next && (next[2] === null || next[2] === bank);
+  if (asked) { unsaved.asks.shift(); unsaved.matched++; }
+  unsaved.unasked = !asked || !!unsaved.unasked;
   unsaved.together++;
 }
 function forgetReports() {
   unsaved.unasked = null;
-  unsaved.together = 0;
+  unsaved.together = unsaved.matched = 0;
   unsaved.pages = [];
 }
 // a minichord started again holds no snapshot, and then doesn't answer for one (6), so that isn't waited for as long
@@ -182,7 +187,7 @@ function unsavedClean(how, bank = null) {
   // those of a walk through the banks went to whoever read them (banks.js), not here
   if (!controller.pendingDump) forgetReports();
   unsaved.answered = !unsaved.asks.length && !controller.pendingDump;
-  unsaved.older = older.length + (controller.pendingDump ? Math.max(1, unsaved.together) : 0);
+  unsaved.older = older.length + unsaved.matched;
   unsaved.olderTill = controller.pendingDump || older.some(([, command]) => command !== 6) ? Date.now() + UNSAVED_SAVE_WAIT
     : older.length ? older.at(-1)[0] + UNSAVED_ASK_LASTS : 0;
   if (unsaved.values) unsaved.prior = unsaved.known ? { bank: currentBankNumber, values: unsaved.values, doubt: unsaved.doubt } : null;
@@ -190,12 +195,13 @@ function unsavedClean(how, bank = null) {
   unsaved.waiting = how;
   unsaved.bank = bank;
   unsaved.since = Date.now();
+  unsaved.sinceTurn = unsaved.turn;
   unsaved.editsTaken = unsaved.edits;
   // unless the page itself waits to hear what is live: after a load, a reset or a snapshot gone back to
   const liveKnown = unsaved.values && !(unsaved.swapped > 0 && unsaved.swapped >= unsaved.shown);
   unsaved.values = how === "saved" && liveKnown ? copyOfLive() : null;
   // what was sent as the last report was on its way isn't in it, but is saved
-  if (unsaved.values) for (const [a, value, at, turn] of unsaved.sent) if ((a >= controller.page_size ? turn > unsaved.shownTurn : at >= unsaved.shown) && a in unsaved.values) unsaved.values[a] = value;
+  if (unsaved.values) for (const [a, value, , turn] of unsaved.sent) if (turn > unsaved.shownTurn[a < controller.page_size ? 0 : 1] && a in unsaved.values) unsaved.values[a] = value;
   if (unsaved.values && STUTTER in unsaved.values) unsaved.values[STUTTER] = 0;
   unsaved.known = !!unsaved.values;
   unsaved.doubt = new Set();
@@ -282,10 +288,11 @@ function ownAmong(pages, older, before) {
   if (!["loaded", "saved", "reset"].includes(waiting) || unsaved.bank === null) return -1;
   for (let i = Math.max(0, older); i < pages.length - 1; i++) {
     if (pages[i].bankNumber !== unsaved.bank) continue;
+    const from = i ? withPage0(pages[i - 1]) : before, bank = i ? pages[i - 1].bankNumber : currentBankNumber;   // each against the one before it
     const values = currentValues = withPage0(pages[i]), held = doubleTapNow();
     // a save's has what was live as it was clicked, but for what was done on the minichord just before
-    const own = waiting === "saved" ? unsaved.values && [...countedParams().keys()].every(a => a >= controller.page_size || values[a] === unsaved.values[a] || a === KEY_CHOSEN || held.has(a)) && !tapJustIn(held, before)
-      : !mayBeOlder(waiting, pages[i].bankNumber !== currentBankNumber, before);
+    const own = waiting === "saved" ? unsaved.values && [...countedParams().keys()].every(a => a >= controller.page_size || values[a] === unsaved.values[a] || a === KEY_CHOSEN || held.has(a)) && !tapJustIn(held, from)
+      : !mayBeOlder(waiting, pages[i].bankNumber !== bank, from);
     currentValues = last;
     if (own) return i;
   }
@@ -296,30 +303,38 @@ function ownAmong(pages, older, before) {
 // minichord was on another bank then.
 function unsavedReport(data, newBank, before) {
   const bank = data.bankNumber, now = Date.now(), short = lacksPage1(data);
-  if (unsaved.unasked === null) reportIn();
-  const { unasked, together, pages, older } = unsaved;
+  if (unsaved.unasked === null) reportIn(data.bankNumber);
+  const { unasked, together, matched, pages, older } = unsaved;
   // the minichord takes what it is sent in order, so page 1 has what was sent before it was asked for; page 0 left a
   // little earlier. What was sent before a change of bank went with the bank.
   unsaved.shown = (short ? now : unsaved.page1Asked || now) - (newBank ? 0 : UNSAVED_TRIP);
-  unsaved.shownTurn = short ? unsaved.turn : unsaved.page1Turn;
+  const upTo = [unsaved.sent.findLast(([, , at]) => at < unsaved.shown)?.[3] ?? 0, short ? unsaved.turn : unsaved.page1Turn];
+  // nor does anything from before the page's own load, save or reset count, once that is answered
+  unsaved.shownTurn = unsaved.waiting && unsaved.waiting !== "connected" ? upTo.map(turn => Math.max(turn, unsaved.sinceTurn)) : upTo;
   forgetReports();
-  unsaved.older -= together;   // below 0 once the one waited for can be in
-  let from = currentBankNumber, exact = false;
+  unsaved.older -= matched;   // below 0 once the one waited for can be in
+  let exact = false;
   if (pages.length === together) {
-    const last = currentValues, read = i => {
-      const page = pages[i];
-      currentValues = withPage0(page);
-      readReport({ bank: page.bankNumber, newBank: page.bankNumber !== from, before, together, unasked: false, short, exact: true });
+    const latest = currentValues, last = pages.length - 1, bankAt = i => i < 0 ? currentBankNumber : pages[i].bankNumber;
+    const read = (i, newBank) => {
+      currentValues = withPage0(pages[i]);
+      readReport({ bank: bankAt(i), newBank, before, together, unasked: false, short, exact: true });
       before = currentValues;
-      currentValues = last;
-      from = page.bankNumber;
+      currentValues = latest;
     };
-    const own = ownAmong(pages, older, before);
-    if (own >= 0) { unsaved.older = -1; read(own); }
-    // the first of a bank it has gone to is of its loading, whatever comes after
-    const first = newBank || own >= 0 ? pages.findIndex((page, i) => i > own && page.bankNumber === bank) : -1;
-    if (from >= 0 && bank !== from && first >= 0) { if (first < pages.length - 1) read(first); else exact = true; }
-    newBank = from >= 0 && bank !== from;
+    const entered = i => bankAt(i - 1) >= 0 && bankAt(i) !== bankAt(i - 1), own = ownAmong(pages, older, before);
+    // gone to another bank before it saved: what it saved isn't what was live here
+    if (unsaved.waiting === "saved" && pages.slice(0, own < 0 ? last : own).some(page => page.bankNumber !== currentBankNumber)) unsaved.values = null;
+    if (own >= 0) {
+      unsaved.older = -1;
+      read(own, bankAt(own) !== currentBankNumber);
+    }
+    // the first report of a bank gone to is of its loading, whatever comes after; but not of a save or a reset still to come
+    let into = pages.findLastIndex((page, i) => i > own && page.bankNumber === bank && entered(i));
+    if (["saved", "reset"].includes(unsaved.waiting) && into < older) into = -1;
+    if (into >= 0 && into < last) read(into, true);
+    exact = into === last;
+    if (own >= 0 || into >= 0) newBank = exact;
   }
   readReport({ bank, newBank, before, together, unasked, short, exact });
   if (!unsaved.waiting && !olderToCome()) unsaved.undone = null;

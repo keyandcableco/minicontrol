@@ -455,11 +455,16 @@ function installFake(version) {
     await pick(page, 200, 24);
     await slide(page, 201, 45);
     await slide(page, 24, 50);
+    await page.evaluate(() => { const e = document.getElementById("param-26"); e.value = 33; e.dispatchEvent(new Event("input", { bubbles: true })); document.getElementById("load-bank-btn").click(); });   // dropped by the load, so not in the save
+    await calm(page);
+    await pick(page, 200, 24);
+    await slide(page, 201, 45);
+    await slide(page, 24, 50);
     await press(page, "save-to-bank-btn");
     await page.waitForTimeout(100);
     await device(page, "d.doubleTap()");
     await settle(page);
-    check(await device(page, "d.live[24]") === 45 && await said(page) === "" && await page.evaluate(() => unsaved.values[24]) === 50, "a double tap during a save isn't: " + await said(page));
+    check(await device(page, "d.live[24]") === 45 && await said(page) === "" && await page.evaluate(() => unsaved.values[24]) === 50, "a double tap during a save isn't: " + await said(page) + await page.evaluate(() => JSON.stringify([device.live[24], device.tap, unsaved.values[24], [...unsaved.tapped], unsaved.waiting])));
     await device(page, "d.doubleTap()");
     await settle(page);
     check(await said(page) === "", "nor let go: " + await said(page));
@@ -842,7 +847,7 @@ function installFake(version) {
             else if (r === 12) { log.push("snapshot"); click("snapshot-btn"); }
             else if (r === 13) { log.push("back to snapshot"); click("revert-btn"); }
             else if (r === 14) { log.push("key"); device.key(n(12)); }
-            else if (r === 15) { log.push("bank button"); if (device.queue.length || unsaved.sent.at(-1)?.[2] > Date.now() - 150) mixed = true; button = Date.now(); device.button(n(2)); }
+            else if (r === 15) { log.push("bank button"); if (device.queue.length || unsaved.sent.at(-1)?.[2] > Date.now() - (unsaved.writes.at(-1) > Date.now() - 1500 ? 900 : 150)) mixed = true; button = Date.now(); device.button(n(2)); }
             else if (r === 16) { log.push("double tap"); device.doubleTap(); }
             else if (r === 17) { await quiet(); if (device.tap) continue; const e = document.getElementById("param-200"); e.value = [24, 25, 26][n(3)]; e.dispatchEvent(new Event("change", { bubbles: true })); log.push("double tap on " + e.value); }
             else if (r === 18) { controller.setLock(a, n(2)); log.push("lock " + a); await pause(110); }
