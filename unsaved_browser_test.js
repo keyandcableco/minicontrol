@@ -8,7 +8,8 @@
 //     node unsaved_browser_test.js                    everything
 //     node unsaved_browser_test.js steps|sizes        one part, so they can run side by side
 //     node unsaved_browser_test.js walks [40] [1]     so many random walks, from this seed
-//                                                     (some 15 actions a second: about 1 in 400 still ends wrong)
+//                                                     (some 15 actions a second: about 1 in 200 still ends wrong, nearly
+//                                                     all with a minichord ten times slower than the real one)
 //     node unsaved_browser_test.js shots FOLDER       screenshots
 
 const http = require("http");
