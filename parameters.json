@@ -4564,7 +4564,7 @@
       "introduction_version": 0.03,
       "ui_type": "discrete_slider",
       "step": 1,
-      "midi": "none"
+      "midi": "sent"
     },
     {
       "sysex_adress": 199,
@@ -7769,7 +7769,7 @@
       "curve": "linear",
       "introduction_version": 0.22,
       "step": 1,
-      "midi": "none"
+      "midi": "sent"
     },
     {
       "sysex_adress": 216,

@@ -129,7 +129,7 @@ function installFake(list) {
   await press(page, "show-every-setting");
   const before = await seen(page);
   const control = NONE.filter(a => before.includes(a));
-  check(before.length > 390 && control.length === 182, `with the filter off nearly every setting is seen: ${before.length}, sound only ${control.length}`);
+  check(before.length > 390 && control.length === 180, `with the filter off nearly every setting is seen: ${before.length}, sound only ${control.length}`);
   await page.evaluate(() => document.querySelectorAll("#parameters details.submenu").forEach(d => { d.open = true; }));
   const folds = () => page.evaluate(() => [...document.querySelectorAll("#parameters details")].map(d => +d.open).join(""));
   const foldsBefore = await folds();
@@ -248,7 +248,7 @@ function installFake(list) {
   const everyNow = (await seen(page)).filter(a => NONE.includes(a));
   check(String(everyNow) === "184", "with every setting on, one hidden setting is shown at a time: " + everyNow);
   await press(page, "show-every-setting");
-  check(!await page.evaluate(() => document.querySelector(".midi-peek")) && await count(page) === "182 sound-only settings hidden", "and hidden again as every setting goes: " + await count(page));
+  check(!await page.evaluate(() => document.querySelector(".midi-peek")) && await count(page) === "180 sound-only settings hidden", "and hidden again as every setting goes: " + await count(page));
 
   // the sheets drawn apart: the joystick's bend and vibrato, and the harp's organ settings
   await page.evaluate(() => { setParam(243, 11); setParam(396, 1); setParam(264, 13); openControlSheet("stick"); });
@@ -317,7 +317,7 @@ function installFake(list) {
     await page.waitForTimeout(150);
     check(await page.evaluate(a => { const e = document.getElementById("param-" + a), s = e.classList.contains("wave-select") ? e.nextElementSibling : e, b = s.getBoundingClientRect(); return s.checkVisibility() && b.top > 0 && b.bottom < innerHeight; }, a), `a link to setting ${a} shows it`);
     await shut(page);
-    check(await count(page) === "182 sound-only settings hidden", "till its sheet is closed: " + await count(page));
+    check(await count(page) === "180 sound-only settings hidden", "till its sheet is closed: " + await count(page));
   }
   await page.evaluate(() => history.replaceState(null, "", location.pathname));
   await press(page, "midi-only");

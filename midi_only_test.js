@@ -11,7 +11,7 @@ const UNCLEAR = [41, 217, 264];
 
 // every setting the page may hide, read from the firmware's code (133): each a claim that it changes no note,
 // velocity, controller, clock or note's end. Add one here only once that is so.
-const NONE = "24-29, 42, 46, 49-97, 99-105, 118-119, 121-134, 137-140, 143-186, 192-198, 214, 218-219, 239-240, 257-262, 265, 270-273, 286, 327-332, 337-338, 372-375, 378-381, 386-389, 398-401, 434-435, 438-441, 445"
+const NONE = "24-29, 42, 46, 49-97, 99-105, 118-119, 121-134, 137-140, 143-186, 192-197, 218-219, 239-240, 257-262, 265, 270-273, 286, 327-332, 337-338, 372-375, 378-381, 386-389, 398-401, 434-435, 438-441, 445"
   .split(", ").flatMap(r => { const [a, b = a] = r.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); });
 
 let passed = 0, failed = 0;
