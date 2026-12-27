@@ -1263,7 +1263,10 @@ html_template = '''<!DOCTYPE html>
     <div id="settings-finder" class="settings-finder">
       <input type="search" id="finder-input" class="always-on" placeholder="find a setting: reverb, attack, MIDI channel…" aria-label="find a setting" autocomplete="off">
       <button type="button" id="show-every-setting" class="always-on" aria-pressed="false" title="every setting on the page at once, in its sections">show every setting</button>
+      <button type="button" id="midi-only" class="always-on" aria-pressed="false" title="for playing other instruments: hide the settings that change only the minichord's own sound">MIDI only</button>
       <ul id="finder-results" class="finder-results" hidden></ul>
+      <!-- midi_only.js; the outputs that together silence the minichord, none of which reaches its MIDI -->
+      <p id="midi-only-note" class="midi-only-note" hidden><span id="midi-only-count" role="status"></span>. To silence the minichord itself, set its {silence_links[0]} and {silence_links[1]} to 0, and if you use them, {silence_links[2]}, {silence_links[3]} and {silence_links[4]}. Each bank has its own.</p>
     </div>
     <div id="parameters">
       {parameter_sections}
@@ -1288,6 +1291,7 @@ html_template = '''<!DOCTYPE html>
   <script src="songs.js"></script>
   <script src="flash.js"></script>
   <script src="update.js"></script>
+  <script src="midi_only.js"></script>
   <script src="controls.js"></script>
   <script src="envelope.js"></script>
   <script src="waveforms.js"></script>
@@ -1325,7 +1329,11 @@ PEDALS = ['tuning', 'drone', 'effects', 'vocoder', 'phone']
 pedal_buttons = '\n'.join(f'''          <button type="button" class="map-pedal always-on" data-sheet="{p}" aria-haspopup="dialog">
             <span class="map-pedal-name">{p}</span><span class="map-pedal-value" data-status="{p}"></span>
           </button>''' for p in PEDALS)
+silence_links = [f'<button type="button" class="midi-link always-on" data-reveal="{address}">{name}</button>'
+                 for address, name in ((97, 'harp output amplifier'), (197, 'chord output amplifier'),
+                                       (338, 'drum level'), (373, 'drone level'), (286, 'click level'))]
 html_content = html_template.format(
+    silence_links=silence_links,
     pedal_buttons=pedal_buttons,
     parameter_sections=''.join(parameter_sections),
     theme_links=theme_links,

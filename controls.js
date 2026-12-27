@@ -902,7 +902,7 @@ function renderPedals() {
   const status = {
     tuning: `${KEY_NAMES[num(35)] ?? 'C'} · ${valueText(237, num(237)).toLowerCase()}`,
     drone: num(372) ? valueText(372, num(372)).toLowerCase() : 'off',
-    effects: `reverb ${valueText(24, num(24))}`,
+    effects: midiHides(24) ? '' : `reverb ${valueText(24, num(24))}`,
     vocoder: num(260) ? `${num(260)}%` : 'off',
     phone: num(311) || num(303) || num(307) ? 'following' : '',
   };
@@ -966,7 +966,7 @@ function scheduleMinichordMap() {
 // a setting's own control, for the sheet: a dropdown, a switch or a slider with its value
 function paramControl(sysex, label) {
   const base = findParameterBySysex(sysex);
-  if (!base) return '';
+  if (!base || midiHides(sysex)) return '';   // midi_only.js
   const target = base.follows_target != null ? findParameterBySysex(num(base.follows_target)) : null;
   const shape = target ?? base;
   const p = effectiveParam(base);
@@ -1159,6 +1159,7 @@ function quickBody(name) {
       `<span>hover · ${esc(s.text)}</span><span class="glyph" aria-hidden="true">›</span></button></section>`;
   }
   if (name === 'harp-organ') {
+    if (midiHides(388)) return '';
     return [[388, 'organ drawbars'], [389, 'organ percussion']].map(([sysex, label]) =>
       `<div class="quick-row">${paramControl(sysex, label)}</div>`).join('') +
       `<p class="cs-note">One organ for the harp and the chords: these are the chord sheet's organ settings too.</p>`;
@@ -1255,7 +1256,7 @@ function renderFinder() {
   list.hidden = !input.value.trim();
   list.innerHTML = found.length
     ? found.map(e => `<li><button type="button" class="finder-result always-on" data-reveal="${e.sysex}">` +
-        `<span class="finder-name">${esc(e.name)}</span><span class="finder-where">${esc(e.where)}</span></button></li>`).join('')
+        `<span class="finder-name">${esc(e.name)}</span><span class="finder-where">${esc(e.where)}${midiHides(e.sysex) ? ' · sound only, hidden' : ''}</span></button></li>`).join('')
     : `<li class="cs-empty">No setting by that name.</li>`;
 }
 
@@ -1263,6 +1264,7 @@ function renderFinder() {
 function revealSetting(sysex) {
   const element = document.getElementById(`param-${sysex}`);
   if (!element) return;
+  midiPeek(sysex);   // midi_only.js: one "MIDI only" hides is shown until its sheet is closed
   if (!everyOn() && element.closest('.every-only')) {
     if (CONTROL_OF[sysex]) openControlSheet(CONTROL_OF[sysex]);
     return;

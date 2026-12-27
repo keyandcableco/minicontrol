@@ -11,7 +11,9 @@ control, dropdown labels. So for every address the firmware defines:
     everything else from the firmware;
   - a new address gets the placement and control from UI_OVERRIDES below, or, failing
     that, its firmware section and group with a control guessed from its range;
-  - UI_OVERRIDES always wins, so decisions made here survive the next sync.
+  - UI_OVERRIDES always wins, so decisions made here survive the next sync;
+  - "midi", what a setting does over MIDI (midi_only.js has the words), is this page's own. A new
+    address comes without one and is shown under "MIDI only" until it is given one by hand.
 
 Addresses this page has and the firmware doesn't are dropped (and reported).
 Afterwards run generate_sysex_name_map.py and generate.py.
