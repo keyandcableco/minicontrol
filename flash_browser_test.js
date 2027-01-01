@@ -26,6 +26,8 @@
 //  15. firmware 60: its banks reset, so the backup is a must; a backup forgotten when the minichord goes away
 //  16. a write that never settles, on macOS: said, then gone; the update mode that won't open there
 //  17. the minichord slow to come back (the 30 s waits made 3 s): heard from its own dump; a refused boot report
+//  18. the serial port that never finishes opening, on Windows: the minichord gone all the same, then install;
+//      the minichord still there, the pin instead
 //  and the tour walked with a minichord connected, sending nothing.
 //
 // It needs playwright-core and Chrome, found as kits_browser_test.js finds them, and a minichord
@@ -234,7 +236,7 @@ function fakes() {
   if (q.get("hid") === "0") delete Navigator.prototype.hid;
   else Object.defineProperty(navigator, "hid", {value: hid, configurable: true});
 
-  const fs = window.fakeSerial = {granted: [], requests: [], opens: [], closes: 0};
+  const fs = window.fakeSerial = {granted: [], requests: [], opens: [], closes: 0, hang: ""};   // hang: open() never settles, the minichord "leaves" or "stays"
   const serial = new EventTarget();
   serial.requestPort = async options => {
     const active = navigator.userActivation.isActive;
@@ -242,7 +244,11 @@ function fakes() {
     if (!active) throw new DOMException("Must be handling a user gesture to show a permission request.", "SecurityError");
     const port = {
       getInfo: () => ({usbVendorId: 0x16C0, usbProductId: 0x048A}),
-      async open(o) { fs.opens.push(o?.baudRate); if (o?.baudRate === 134) window.mini?.leave(); },
+      async open(o) {
+        fs.opens.push(o?.baudRate);
+        if (o?.baudRate === 134 && fs.hang !== "stays") window.mini?.leave();
+        if (fs.hang) await new Promise(() => {});
+      },
       async close() { fs.closes++; },
     };
     fs.granted.push(port);
@@ -952,6 +958,36 @@ const LISTED = "by number, 16C0:0478, not by name";
   await page.click("#fw-leave-btn");
   await status(page, /^The minichord is back, with firmware 114\.$/, 15000);
   check((await written(page, from17)).boots === 1, "leave update mode: the boot report goes, and it's back");
+  await page.close();
+
+  // ---- 18. the serial port that never finishes opening, on Windows -----------------------------------
+  scene = "serial-hang";
+  page = await open("computer=Windows", {version: 113, after: 114}, () => { fakeSerial.hang = "leaves"; });
+  await openSheet(page);
+  await ready(page);
+  await page.click("#fw-backup-check");
+  await page.click("#fw-restart-btn");
+  await page.waitForFunction(() => document.getElementById("fw-step-restart").classList.contains("fw-done"), null, {timeout: 3000});
+  check(await page.$eval("#fw-install-btn", b => !b.disabled) && await text(page, "fw-status") === "", "the port hangs, the minichord gone: restarted all the same, install free");
+  await page.click("#fw-install-btn");
+  await status(page, /^Done: the minichord has firmware 114\./, 30000);
+  w = await written(page);
+  check(samePlan(w.offsets) && w.boots === 1, "written whole, then booted");
+  await page.close();
+  page = await open("computer=Windows", {version: 113, after: 114}, () => { fakeSerial.hang = "stays"; fakeHid.pinPress = 300; });
+  await openSheet(page);
+  await ready(page);
+  await page.click("#fw-backup-check");
+  await page.click("#fw-restart-btn");
+  await status(page, /^The computer got stuck asking the minichord to restart, so use the pin instead: the install step says how\.$/, 8000);
+  check(!await shown(page, "fw-step-restart") && /press the little button/.test(await text(page, "fw-install-text"))
+    && await page.$eval("#fw-install-btn", b => !b.disabled) && await page.evaluate(() => !window.firmwareUpdating),
+    "the port hangs, the minichord still there: the pin in the install step, install free");
+  await shot(page, "18-serial-hang-desktop.png");
+  await page.click("#fw-install-btn");
+  await status(page, /^Done: the minichord has firmware 114\./, 30000);
+  w = await written(page);
+  check(samePlan(w.offsets) && w.boots === 1, "by the pin: written whole, then booted");
   await page.close();
 
   check(!refused.some(h => /^https:\/\/(api\.github|raw\.githubusercontent)/.test(h)), "GitHub only ever answered from here");

@@ -35,6 +35,7 @@ const CLASSIC_HEX = "https://raw.githubusercontent.com/BenjaminPoilve/minichord/
 const BACKUP_FIRMWARE = 21;       // the first that loads a bank when asked: the backup button's version
 const KIT_FIRMWARE = 113;         // the first with a kit slot (kits.js)
 const BACK_WAIT = 30000;          // how long the minichord has to answer with its new firmware
+const SERIAL_WAIT = 5000;         // how long the serial port has to open and close, asking the minichord to restart
 const LEAVE_WAIT = 3000;          // and to go, once the serial port has asked it to restart
 const KIT_WAIT = 1500;            // and to answer for its kit
 const UPDATE_MODE = {vendorId: flash.HALFKAY.vendorId, productId: flash.HALFKAY.productId, usagePage: flash.HALFKAY.usagePage};
@@ -533,7 +534,9 @@ async function gone(ms) {
 
 // Firmware 114 and older, on macOS, Windows and ChromeOS: the serial port opened at 134 baud restarts the
 // minichord into update mode (the Teensy's own way), then closed; it is gone by then, so a failed close
-// is no matter. A port allowed before is used without asking again.
+// is no matter. A port allowed before is used without asking again. Chrome sets the opening no deadline,
+// and it may never settle if the minichord goes away under it (a freeze here was reported on Windows): once the minichord is
+// gone the restart is done, whatever the port says, and if it is still here after SERIAL_WAIT, the pin.
 async function restartBySerial() {
   if (fw.busy || !deviceReady()) return;
   fw.busy = "restart";
@@ -555,10 +558,15 @@ async function restartBySerial() {
       }
     }
     updating(true);
-    await port.open({baudRate: 134});
-    try { await port.close(); } catch (e) { /* gone with the restart */ }
-    if (await gone(LEAVE_WAIT)) {
+    const asked = port.open({baudRate: 134}).then(() => port.close().catch(() => { /* gone with the restart */ }));
+    const stuck = await Promise.race([asked.then(() => false), gone(SERIAL_WAIT).then(left => !left)]);
+    if (!stuck && await gone(LEAVE_WAIT)) {
       fw.restarted = true;      // the step ticked and the top line say so
+    } else if (stuck) {
+      updating(false);
+      fw.pin = true;            // the port is still held by the opening that hangs: another try here would fail
+      say("The computer got stuck asking the minichord to restart, so use the pin instead: the install step says how.", "error",
+        "Couldn't restart the minichord: use the pin instead");
     } else {
       updating(false);
       say("The minichord didn't restart: try again, or use the pin instead.", "error", "The minichord didn't restart");
